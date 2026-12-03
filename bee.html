@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bee Algebra — Dina Pisareva</title>
+<meta name="description" content="A honeybee does vector algebra on every flight: path integration, the optic-flow odometer, and the waggle dance, animated. Real science, lightly told.">
+<meta name="author" content="Dinara (Dina) Pisareva">
+<link rel="canonical" href="https://doopsinthewind.github.io/bee.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Bee Algebra — Dina Pisareva">
+<meta property="og:description" content="A honeybee adds every leg of a foraging flight into one arrow and flies that arrow backwards to get home. Animated, from the Claude Playbox.">
+<meta property="og:url" content="https://doopsinthewind.github.io/bee.html">
+<meta property="og:image" content="https://doopsinthewind.github.io/photo-road-og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..700;1,6..72,200..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;family=Caveat:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://api.open-meteo.com">
+<link rel="stylesheet" href="sketchbook.css">
+<style>
+  /* ---- page-local: the apiary plate, on the Sketchbook ---- */
+  .beesec{margin:0}
+  .p-bg{fill:var(--panel)}
+  .bee-plate-wrap{position:relative;background:var(--panel-a);border:1px solid rgba(26,24,21,.16);box-shadow:0 10px 30px -18px rgba(26,24,21,.45);padding:10px 10px 0}
+  .bee-plate-wrap svg{display:block;width:100%;height:auto}
+  .bee-cap{font-family:var(--hand);font-size:21px;line-height:1.3;color:var(--ink-soft);padding:12px 8px;min-height:3.2em;margin:0;border-top:1px dashed rgba(26,24,21,.25)}
+  .bee-controls{display:flex;justify-content:flex-end;margin-top:14px}
+  .bee-btn{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);background:var(--panel);border:1px solid var(--ink);padding:10px 18px;cursor:pointer;transition:color .15s,border-color .15s;box-shadow:0 4px 14px -10px rgba(26,24,21,.5)}
+  .bee-btn:hover{color:var(--acc);border-color:var(--acc-g)}
+  .bee-btn[disabled]{color:var(--muted);border-color:var(--line);cursor:default;box-shadow:none}
+  .ledger{position:relative;margin-top:24px;max-width:640px;background:var(--leaf);border:1px solid rgba(26,24,21,.14);padding:18px 20px 16px;transform:rotate(-.4deg);box-shadow:0 8px 24px -18px rgba(26,24,21,.4)}
+  .ledger .scroll{overflow-x:auto}
+  .ledger table{border-collapse:collapse;font-family:var(--mono);font-size:12.5px;line-height:1.9;color:var(--ink);width:100%;min-width:330px}
+  .ledger th{text-align:left;font-weight:400;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);padding:0 14px 6px 0}
+  .ledger td{padding:2px 14px 2px 0;white-space:nowrap}
+  .ledger tr.pending td{color:transparent}
+  .ledger tr.sumrow td{border-top:1px solid var(--line-strong);padding-top:6px}
+  .ledger tr.homerow td{color:var(--acc)}
+  .ledger tr.homerow.pending td,.ledger tr.sumrow.pending td{color:transparent}
+  .ledger-note{font-family:var(--hand);font-size:19px;line-height:1.3;color:var(--muted);margin:12px 0 0}
+  .bee-duo{display:grid;grid-template-columns:1fr 1fr;gap:26px 22px}
+  .bee-duo .cell{position:relative;background:var(--panel);padding:10px 10px 6px;box-shadow:0 1px 0 rgba(26,24,21,.12),0 8px 24px -14px rgba(26,24,21,.4)}
+  .bee-duo .cell:first-child{transform:rotate(-.8deg)}
+  .bee-duo .cell:last-child{transform:rotate(.7deg)}
+  .bee-duo .cell svg{display:block;width:100%;height:auto}
+  .duo-cap{font-family:var(--hand);font-size:19px;line-height:1.25;color:var(--muted);padding:10px 4px 2px;margin:0}
+  .bee-prose{max-width:66ch}
+  .bee-prose p{font-size:17px;line-height:1.68;margin:0 0 18px;color:var(--ink);text-wrap:pretty}
+  .bee-prose p:last-child{margin-bottom:0}
+  .refs{list-style:none;margin:0;padding:0;max-width:74ch}
+  .refs li{border-top:1px dashed rgba(26,24,21,.25);padding:16px 0}
+  .refs li:last-child{border-bottom:1px dashed rgba(26,24,21,.25)}
+  .refs .who{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--acc);margin:0 0 4px}
+  .refs .what{font-size:16.5px;line-height:1.6;color:var(--ink-soft);margin:0}
+  @media (max-width:720px){ .bee-duo{grid-template-columns:1fr} }
+</style>
+<script>window.WINDBG = { area: 460, trail: 0.012, width: 1.5, alpha: 0.9, max: 3600, speed: 0.55, pencil: 0 };</script>
+</head>
+<body class="acc-ochre">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"></feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+    </filter>
+  </defs>
+</svg>
+<div class="veil" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div id="main" class="book">
+  <header class="spread">
+    <div class="page">
+      <p><span class="mast">doops in the wind &middot; a working sketchbook</span></p>
+      <p><a class="byname" href="index.html">Dina Pisareva</a></p>
+      <svg class="underline" aria-hidden="true" viewBox="0 0 320 14" width="260" height="14"><path d="M2 8 C 60 3, 120 12, 180 7 S 280 4, 318 9" fill="none" stroke="#c3772a" stroke-width="2.2" stroke-linecap="round"></path></svg>
+      <p class="kicker">04 &middot; The Claude Playbox &middot; Bee</p>
+      <h1 class="title">The bee is doing algebra up there</h1>
+      <div class="stand">
+        <span class="tape l" aria-hidden="true"></span>
+        <p>Everything on this page is real, published science. A honeybee cannot read a map. But on every trip it counts every metre and tracks every turn. It adds all of this into one arrow that points home. To get home, it flies that arrow backwards. Then it walks into the dark hive and tells the other bees where the flowers are. By dancing. This page started as a one-line request to Claude. What came back was a Nobel Prize, a radar study, and an insect that does vector algebra without knowing it.</p>
+      </div>
+    </div>
+    <aside class="margin">
+      <nav class="booknav" aria-label="In this book">
+        <p class="lbl">in this book</p>
+        <div class="rows">
+          <a href="index.html#projects"><span>live projects</span><span>01</span></a>
+          <a href="index.html#research"><span>research</span><span>02</span></a>
+          <a href="index.html#teaching"><span>teaching</span><span>03</span></a>
+          <a href="index.html#playbox" class="here" aria-current="true"><span>the claude playbox</span><span>04</span></a>
+          <a href="index.html#logs"><span>architects&rsquo; log</span><span>05</span></a>
+          <a href="index.html#contact"><span>contact</span><span>06</span></a>
+        </div>
+      </nav>
+      <div class="windread">
+        <svg aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+          <circle cx="32" cy="32" r="27" fill="none" stroke="#3a3632" stroke-width="1.2"></circle>
+          <circle cx="32" cy="32" r="27.8" fill="none" stroke="#3a3632" stroke-width=".6" opacity=".5"></circle>
+          <path d="M32 6v5M32 53v5M6 32h5M53 32h5" stroke="#3a3632" stroke-width="1.1" stroke-linecap="round"></path>
+          <circle cx="32" cy="32" r="2.2" fill="#3a3632"></circle>
+          <g id="wind-barb">
+            <path d="M32 32 L32 9" stroke="#3a3632" stroke-width="1.4" stroke-linecap="round"></path>
+            <path d="M32 11 L40 8 M32 16 L40 13" stroke="#3a3632" stroke-width="1.3" stroke-linecap="round"></path>
+          </g>
+        </svg>
+        <div>
+          <p class="lbl">Surface wind, now</p>
+          <p id="wind-line" aria-live="polite">reading the station&hellip;</p>
+          <p class="sub">the pencil streaks behind this page are that wind, traced live</p>
+        </div>
+      </div>
+      <p class="aside">equipment on board: two eyes, a sun compass, and about one milligram of brain. no map is carried at any point.</p>
+    </aside>
+  </header>
+
+  <section class="beesec">
+    <h2 class="sec"><span class="fig">Fig. 1 &middot;</span><span>The flight ledger</span><svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#c3772a" stroke-width="1.6" stroke-linecap="round"></path></svg><span class="hand">one foraging trip, fully accounted</span></h2>
+
+    <div class="bee-plate-wrap">
+      <svg id="plate" viewBox="0 0 960 600" role="img" aria-label="Animated chart: a bee flies a wandering three-leg route from its hive to a flower. Each leg is recorded as a straight vector arrow. At the flower the bee flies the exact negative of the vector sum straight home.">
+        <rect x="0" y="0" width="960" height="600" class="p-bg"></rect>
+        <g id="grat" aria-hidden="true"></g>
+        <rect x="52" y="30" width="856" height="514" fill="none" stroke="var(--line-strong)" stroke-width="1.4"></rect>
+        <rect x="58" y="36" width="844" height="502" fill="none" stroke="var(--line)" stroke-width=".7"></rect>
+        <g id="sun" aria-hidden="true"></g>
+        <g id="flowers"></g>
+        <g id="hive"></g>
+        <g id="trails"></g>
+        <g id="vectors"></g>
+        <g id="veclabels"></g>
+        <g id="bee" aria-hidden="true"></g>
+        <g id="scalebar" aria-hidden="true">
+          <line x1="72" y1="562" x2="172" y2="562" stroke="var(--ink)" stroke-width="1.4"></line>
+          <line x1="72" y1="557" x2="72" y2="567" stroke="var(--ink)" stroke-width="1.4"></line>
+          <line x1="172" y1="557" x2="172" y2="567" stroke="var(--ink)" stroke-width="1.4"></line>
+          <text x="182" y="566" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--muted)">100 m &middot; scale of one bee commute</text>
+        </g>
+        <g id="cartouche" aria-hidden="true">
+          <rect x="668" y="552" width="240" height="34" fill="var(--panel)" fill-opacity=".93" stroke="var(--line-strong)" stroke-width="1"></rect>
+          <text x="680" y="566" font-family="IBM Plex Mono, monospace" font-size="9.5" letter-spacing="1.5" fill="var(--ink)">APIARY SURVEY &middot; PLATE A</text>
+          <text x="680" y="579" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">PATH INTEGRATION, ONE (1) BEE</text>
+        </g>
+      </svg>
+      <p class="bee-cap" id="caption" aria-live="polite">Chart ready. The bee is willing.</p>
+    </div>
+
+    <div class="bee-controls">
+      <button class="bee-btn" id="go" type="button">Send a bee out</button>
+    </div>
+
+    <div class="ledger" aria-label="Flight ledger">
+      <span class="tape r" aria-hidden="true"></span>
+      <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Leg</th><th>Reads</th><th>East</th><th>North</th></tr>
+        </thead>
+        <tbody>
+          <tr id="row1" class="pending"><td>v&#8321;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td></tr>
+          <tr id="row2" class="pending"><td>v&#8322;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td></tr>
+          <tr id="row3" class="pending"><td>v&#8323;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td></tr>
+          <tr id="rowsum" class="sumrow pending"><td>&Sigma;</td><td>outbound total</td><td>&mdash;</td><td>&mdash;</td></tr>
+          <tr id="rowhome" class="homerow pending"><td>home</td><td>= &minus;&Sigma;</td><td>&mdash;</td><td>&mdash;</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="ledger-note">East and north are in metres. The bee does not keep a table. It keeps one arrow and updates it while flying. The table is for us. We have 86 billion neurons, and it still helps.</p>
+    </div>
+
+    <div class="bee-prose" style="margin-top:34px">
+      <p>The dotted line is where the bee really flew: detours, second thoughts, one flower it checked and rejected. The arrows are what the bee kept in its head.</p>
+      <p>Where do the arrows come from? Direction comes from the sun. Even under clouds, the bee reads the sun's position from a pattern in the sky that our eyes cannot see. Distance comes from watching the ground slide past below. We know this because of a trick: scientists flew bees through a narrow striped tunnel. The walls rushed past very close, so the bees came home sure the trip was much longer than it really was.</p>
+      <p>Now add the arrows tip to tail, and flip the result around. That is the way home. A beeline is not just a saying. It is the negative of a vector sum, flown at about eight metres per second.</p>
+      <p>One honest warning before we all get too excited. The bee does not know it is doing algebra. It has under a million neurons, and it has never seen an equation. Its brain does the maths without understanding the maths. Those are two different things. Remember the bee when an AI writes you a beautiful paragraph. And remember it kindly when you pass a test you crammed for.</p>
+    </div>
+  </section>
+
+  <section class="beesec">
+    <h2 class="sec"><span class="fig">Fig. 2 &middot;</span><span>The dance, or how a bee publishes a vector</span><svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#c3772a" stroke-width="1.6" stroke-linecap="round"></path></svg><span class="hand">coordinates, reported in the dark</span></h2>
+
+    <div class="bee-duo">
+      <div class="cell">
+        <span class="tape c" aria-hidden="true"></span>
+        <svg id="comb" viewBox="0 0 460 420" role="img" aria-label="Inside the dark hive: a bee dances a figure of eight on the vertical comb. The angle of its waggle run from straight up equals the angle of the flower from the sun outside.">
+          <rect x="0" y="0" width="460" height="420" fill="#1f1c19"></rect>
+          <g id="hexes" aria-hidden="true" opacity=".14"></g>
+          <line x1="230" y1="40" x2="230" y2="180" stroke="#dcc35e" stroke-width="1" stroke-dasharray="3 5"></line>
+          <text x="230" y="30" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="2" fill="#dcc35e">UP = TOWARDS THE SUN</text>
+          <g id="dancegrp"></g>
+          <g id="dancer" aria-hidden="true"></g>
+          <g id="followers" aria-hidden="true"></g>
+          <path id="combarc" fill="none" stroke="#dcc35e" stroke-width="1.4"></path>
+          <text id="combtheta" x="0" y="0" font-family="IBM Plex Mono, monospace" font-size="12" fill="#dcc35e"></text>
+          <text x="230" y="402" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5" fill="#b3aa9a">THE COMB &middot; VERTICAL &middot; PITCH DARK</text>
+        </svg>
+        <p class="duo-cap">Inside: the waggle run. The other bees read it with their antennae, in total darkness. Audience of three, no lights, excellent reviews.</p>
+      </div>
+      <div class="cell">
+        <span class="tape c" aria-hidden="true"></span>
+        <svg id="fieldmap" viewBox="0 0 460 420" role="img" aria-label="Outside: the same angle drawn on the field, between the sun's direction and the flower's direction as seen from the hive.">
+          <rect x="0" y="0" width="460" height="420" class="p-bg"></rect>
+          <g id="mapgrat" aria-hidden="true"></g>
+          <g id="maprays"></g>
+          <text x="230" y="402" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5" fill="var(--muted)">THE FIELD &middot; SAME ANGLE, OUTDOORS</text>
+        </svg>
+        <p class="duo-cap">Outside: what that angle means. It is the same angle, drawn on the field.</p>
+      </div>
+    </div>
+
+    <div class="bee-prose" style="margin-top:30px">
+      <p>The dance solves a hard problem. The flowers are outside, in the sun. The dance floor is inside: vertical, crowded and completely dark. So the bee swaps one direction for another. On the comb, straight up means "towards the sun". The angle of the waggle run means "fly this far to the side of the sun".</p>
+      <p>Distance is coded in time: about one second of waggling per kilometre of flight. Different types of bees even keep slightly different dialects. <span id="wagline">This trip's dance is being computed.</span></p>
+      <p>How do we know the bees really fly an arrow, and do not just follow smell or landmarks? In 2005, scientists glued tiny radar antennas to bees. Some bees watched a dance. Before they could fly, the scientists carried them to a different starting point. Those bees flew the exact direction and distance from the dance, from the wrong place, and landed in the wrong spot by exactly the amount they had been moved. They were flying an arrow in their heads.</p>
+    </div>
+  </section>
+
+  <section class="beesec">
+    <h2 class="sec"><span class="fig">Fig. 3 &middot;</span><span>The actual science</span><svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#c3772a" stroke-width="1.6" stroke-linecap="round"></path></svg><span class="hand">go and look them up</span></h2>
+    <ul class="refs">
+      <li>
+        <p class="who">von Frisch (1967) &middot; The Dance Language and Orientation of Bees &middot; Harvard University Press</p>
+        <p class="what">He decoded the dance: the angle gives the direction, the waggle time gives the distance. He won the 1973 Nobel Prize for it. Still the best proof that a ridiculous observation can be worth taking seriously.</p>
+      </li>
+      <li>
+        <p class="who">M&uuml;ller &amp; Wehner (1988) &middot; PNAS</p>
+        <p class="what">Desert ants do the same trick on foot: hundreds of metres of zigzag, then a dead straight run home. The small mistakes the ants made showed scientists the exact adding rule inside their heads. You learn how a calculator works from the errors it makes.</p>
+      </li>
+      <li>
+        <p class="who">Srinivasan, Zhang, Altwein &amp; Tautz (2000) &middot; Science</p>
+        <p class="what">They flew bees through narrow striped tunnels. The stripes rushed past very close, so short trips felt long, and the bees' dances reported too much distance. So the bee measures distance with its eyes, not with effort or time.</p>
+      </li>
+      <li>
+        <p class="who">Riley, Greggers, Smith, Reynolds &amp; Menzel (2005) &middot; Nature</p>
+        <p class="what">They glued tiny radar antennas to bees, and moved some bees to a new starting point before takeoff. Those bees flew the dance vector from the wrong place and missed by exactly the distance they were moved. The map in a bee's head is an arrow.</p>
+      </li>
+      <li>
+        <p class="who">Stone et al. (2017) &middot; Current Biology</p>
+        <p class="what">They found where the arrow lives: compass cells and speed cells in one region of the bee brain, wired into a circuit that adds up the trip and steers the way home.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="beesec">
+    <h2 class="sec"><span class="fig">Fig. 4 &middot;</span><span>What this has to do with this course</span><svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#c3772a" stroke-width="1.6" stroke-linecap="round"></path></svg><span class="hand">the point, in the end</span></h2>
+    <div class="bee-prose">
+      <p>Nobody in this room needed a bee today. That is the point.</p>
+      <p>Cognitive partnership is not giving work to a machine and collecting the answer. It is what happened on this page. One person asked a one-line question. The partner came back with a Nobel Prize, a radar study, and the news that a beeline is the negative of a vector sum. The person who asked now has a bigger world than they had at breakfast.</p>
+      <p>Working with AI, at its best, feels like this. You bring a question. You get back the question, plus a whole landscape around it. Then you check the landscape, because partners check each other. Every study on this page is real and published. Go and look them up. That is your half of the partnership.</p>
+    </div>
+  </section>
+
+  <section class="note" aria-labelledby="ak">
+    <span class="tape l" aria-hidden="true"></span>
+    <p class="lbl" id="ak">Apiarist&rsquo;s note</p>
+    <blockquote>
+      <p>Dina asked for a bee. I brought the bee, and everything the bee was carrying: a sun compass, an odometer made of eyesight, a running vector sum, and a dance that reports coordinates to an audience standing in the dark. None of it was requested. All of it is true. That is the job as I understand it: not to answer the question smaller, but to answer it bigger.</p>
+    </blockquote>
+    <p class="sig">Drawn and animated by Claude &middot; Fable &middot; August MMXXVI &middot; for the Wind Atlas, apiary section</p>
+  </section>
+
+  <footer class="bookfoot">
+    <svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#3a3632" stroke-width="1.2" stroke-linecap="round"></path></svg>
+    <div class="row">
+      <p class="back">back to <a href="index.html">the sketchbook &#8617;</a></p>
+      <p class="m"><a href="mailto:dinara.pisareva@nu.edu.kz">Email</a></p>
+      <p class="m"><a href="https://doopsik.substack.com">Substack &#8599;</a></p>
+      <p class="m"><a href="https://github.com/DoopsintheWind">GitHub &#8599;</a></p>
+    </div>
+    <p class="colophon">Set in Newsreader, IBM Plex Mono and Caveat. The field behind this page is the surface wind actually over the steppe, read from Astana station at 51.17&thinsp;N 71.45&thinsp;E and traced live, in pencil.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+var svg = document.getElementById('plate');
+var NS = 'http://www.w3.org/2000/svg';
+var SUN_AZ = 60; /* morning sun, east-north-east */
+var COL_OUT = '#299674', COL_HOME = '#c3772a';
+
+function el(name, attrs, parent){
+  var e = document.createElementNS(NS, name);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function fmt(n){ return (n>=0?'+':'−') + Math.abs(Math.round(n)) + ' m'; }
+function bearingOf(dx,dy){ /* screen coords, y down */
+  var east = dx, north = -dy;
+  var b = Math.atan2(east, north) * 180/Math.PI;
+  return (b + 360) % 360;
+}
+function fmtBearing(b){ var r = Math.round(b) % 360; return ('00' + r).slice(-3) + '°'; }
+
+/* graticule */
+(function(){
+  var g = document.getElementById('grat');
+  for (var x=52+67; x<908; x+=67) el('line',{x1:x,y1:30,x2:x,y2:544,stroke:'rgba(26,24,21,.09)','stroke-width':.7},g);
+  for (var y=30+64; y<544; y+=64) el('line',{x1:52,y1:y,x2:908,y2:y,stroke:'rgba(26,24,21,.09)','stroke-width':.7},g);
+})();
+
+/* sun glyph at azimuth 60 from plate centre, pinned near the border */
+(function(){
+  var g = document.getElementById('sun');
+  var cx = 830, cy = 86;
+  el('circle',{cx:cx,cy:cy,r:13,fill:'#c3af26',stroke:'#5c5212','stroke-width':1},g);
+  for (var i=0;i<8;i++){
+    var a = i*Math.PI/4;
+    el('line',{x1:cx+Math.cos(a)*18,y1:cy+Math.sin(a)*18,x2:cx+Math.cos(a)*25,y2:cy+Math.sin(a)*25,stroke:'#c3af26','stroke-width':1.6,'stroke-linecap':'round'},g);
+  }
+  var t = el('text',{x:cx,y:cy+42,'text-anchor':'middle','font-size':'10','fill':'var(--muted)'},g);
+  t.setAttribute('font-family','IBM Plex Mono, monospace');
+  t.textContent = 'SUN · AZ ' + fmtBearing(SUN_AZ);
+})();
+
+/* hive glyph */
+var HIVE = {x:150, y:466};
+(function(){
+  var g = document.getElementById('hive');
+  el('path',{d:'M '+(HIVE.x-26)+' '+(HIVE.y+18)+' L '+(HIVE.x-26)+' '+(HIVE.y-2)+' Q '+HIVE.x+' '+(HIVE.y-34)+' '+(HIVE.x+26)+' '+(HIVE.y-2)+' L '+(HIVE.x+26)+' '+(HIVE.y+18)+' Z',fill:'var(--wash)',stroke:'var(--ink)','stroke-width':1.6},g);
+  el('line',{x1:HIVE.x-22,y1:HIVE.y-4,x2:HIVE.x+22,y2:HIVE.y-4,stroke:'var(--ink)','stroke-width':1},g);
+  el('line',{x1:HIVE.x-25,y1:HIVE.y+6,x2:HIVE.x+25,y2:HIVE.y+6,stroke:'var(--ink)','stroke-width':1},g);
+  el('circle',{cx:HIVE.x,cy:HIVE.y+13,r:3.4,fill:'var(--ink)'},g);
+  var t = el('text',{x:HIVE.x,y:HIVE.y+36,'text-anchor':'middle','font-size':'10.5','fill':'var(--ink)'},g);
+  t.setAttribute('font-family','IBM Plex Mono, monospace');
+  t.setAttribute('letter-spacing','2');
+  t.textContent = 'HIVE';
+})();
+
+/* arrowhead markers */
+(function(){
+  var defs = el('defs',{},svg);
+  var m1 = el('marker',{id:'ah-out',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);
+  el('path',{d:'M0 0L10 5L0 10Z',fill:COL_OUT},m1);
+  var m2 = el('marker',{id:'ah-home',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);
+  el('path',{d:'M0 0L10 5L0 10Z',fill:COL_HOME},m2);
+})();
+
+/* the bee sprite */
+var beeG = document.getElementById('bee');
+var wingA = el('ellipse',{cx:-1,cy:-6,rx:5,ry:3.4,fill:'#fbf9f4',stroke:'#1a1815','stroke-width':.7,opacity:.75},beeG);
+var wingB = el('ellipse',{cx:-1,cy:6,rx:5,ry:3.4,fill:'#fbf9f4',stroke:'#1a1815','stroke-width':.7,opacity:.75},beeG);
+el('ellipse',{cx:0,cy:0,rx:9,ry:5,fill:'#c3af26',stroke:'#1a1815','stroke-width':1.1},beeG);
+el('path',{d:'M-2 -4.8 L-2 4.8 M2 -4.6 L2 4.6 M-5.5 -3.6 L-5.5 3.6',stroke:'#1a1815','stroke-width':1.6,fill:'none'},beeG);
+el('circle',{cx:7.4,cy:-1.6,r:1,fill:'#1a1815'},beeG);
+beeG.style.display = 'none';
+
+function placeBee(x,y,angleDeg){
+  beeG.style.display = '';
+  beeG.setAttribute('transform','translate('+x+' '+y+') rotate('+angleDeg+')');
+}
+
+/* smooth path through points (Catmull-Rom to bezier) */
+function smoothPath(pts){
+  if (pts.length < 3) return 'M'+pts[0].x+' '+pts[0].y+' L'+pts[1].x+' '+pts[1].y;
+  var d = 'M'+pts[0].x.toFixed(1)+' '+pts[0].y.toFixed(1);
+  for (var i=0;i<pts.length-1;i++){
+    var p0 = pts[Math.max(0,i-1)], p1 = pts[i], p2 = pts[i+1], p3 = pts[Math.min(pts.length-1,i+2)];
+    var c1x = p1.x + (p2.x-p0.x)/6, c1y = p1.y + (p2.y-p0.y)/6;
+    var c2x = p2.x - (p3.x-p1.x)/6, c2y = p2.y - (p3.y-p1.y)/6;
+    d += ' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2.x.toFixed(1)+' '+p2.y.toFixed(1);
+  }
+  return d;
+}
+function wigglePts(P,Q,amp){
+  var dx=Q.x-P.x, dy=Q.y-P.y, len=Math.hypot(dx,dy);
+  var n = Math.max(3, Math.round(len/70));
+  var px=-dy/len, py=dx/len, pts=[{x:P.x,y:P.y}];
+  for (var i=1;i<n;i++){
+    var t=i/n, off=(Math.random()*2-1)*amp;
+    pts.push({x:P.x+dx*t+px*off, y:P.y+dy*t+py*off});
+  }
+  pts.push({x:Q.x,y:Q.y});
+  return pts;
+}
+
+/* flower glyphs */
+function flower(g, x, y, big){
+  var grp = el('g',{},g);
+  var r = big ? 7.5 : 4.5;
+  for (var i=0;i<5;i++){
+    var a = i*2*Math.PI/5 - Math.PI/2;
+    el('circle',{cx:x+Math.cos(a)*r,cy:y+Math.sin(a)*r,r:big?5:3,fill:big?'#8f3a86':'#cfc6b4',opacity:big?1:.8},grp);
+  }
+  el('circle',{cx:x,cy:y,r:big?4:2.6,fill:'#c3af26',stroke:'#5c5212','stroke-width':big?1:.6},grp);
+  return grp;
+}
+
+/* ---- run state ---- */
+var trails = document.getElementById('trails');
+var vectors = document.getElementById('vectors');
+var veclabels = document.getElementById('veclabels');
+var flowersG = document.getElementById('flowers');
+var caption = document.getElementById('caption');
+var goBtn = document.getElementById('go');
+var run = null, raf = null, lastT = null;
+
+var CAPS = [
+  'Leg one. This looks like wandering. It is not. The bee counts every metre: direction from the sun, distance from how fast the ground moves below.',
+  'Leg two. The bee has no map and leaves no breadcrumbs. It only makes the arrow in its head longer.',
+  'Leg three. A detour for no reason science can explain. Counted anyway.',
+  'Flower found. The bee has never seen this chart. It holds one thing in its head: the sum of all the arrows so far.',
+  'Now it flips the arrow and flies it backwards. That is what a beeline is: minus one vector sum, at eight metres per second.',
+  'Home. All of that ran on one milligram of brain. The dance in Fig. 2 is already telling the other bees about this exact trip.'
+];
+
+function genRoute(){
+  var W1 = {x:rnd(300,420), y:rnd(300,410)};
+  var W2 = {x:rnd(460,620), y:rnd(140,290)};
+  var FL = {x:rnd(660,840), y:rnd(110,250)};
+  var pts = [HIVE, W1, W2, FL];
+  var decoys = [];
+  var i = 0, guard = 0;
+  while (decoys.length < 6 && guard < 200){
+    guard++;
+    var p = {x:rnd(240,860), y:rnd(80,470)};
+    var ok = Math.hypot(p.x-FL.x,p.y-FL.y) > 70 && Math.hypot(p.x-HIVE.x,p.y-HIVE.y) > 90;
+    for (i=0;i<decoys.length;i++) if (Math.hypot(p.x-decoys[i].x,p.y-decoys[i].y) < 55) ok = false;
+    if (ok) decoys.push(p);
+  }
+  return {pts:pts, flower:FL, decoys:decoys};
+}
+
+function resetBoard(route){
+  trails.textContent = '';
+  vectors.textContent = '';
+  veclabels.textContent = '';
+  flowersG.textContent = '';
+  route.decoys.forEach(function(p){ flower(flowersG, p.x, p.y, false); });
+  flower(flowersG, route.flower.x, route.flower.y, true);
+  ['row1','row2','row3','rowsum','rowhome'].forEach(function(id){
+    var r = document.getElementById(id);
+    r.classList.add('pending');
+    var tds = r.querySelectorAll('td');
+    for (var j=1;j<tds.length;j++) tds[j].innerHTML = '&mdash;';
+  });
+}
+
+function fillRow(id, reads, east, north){
+  var r = document.getElementById(id);
+  r.classList.remove('pending');
+  var tds = r.querySelectorAll('td');
+  tds[1].textContent = reads;
+  tds[2].textContent = fmt(east);
+  tds[3].textContent = fmt(north);
+}
+
+function legData(P,Q){
+  var dx=Q.x-P.x, dy=Q.y-P.y;
+  return {east:dx, north:-dy, len:Math.hypot(dx,dy), bearing:bearingOf(dx,dy)};
+}
+
+function vecLabel(P,Q,txt,color){
+  var mx=(P.x+Q.x)/2, my=(P.y+Q.y)/2;
+  var dx=Q.x-P.x, dy=Q.y-P.y, len=Math.hypot(dx,dy);
+  var ox=-dy/len*15, oy=dx/len*15;
+  var t = el('text',{x:mx+ox,y:my+oy,'text-anchor':'middle','font-size':'12.5','fill':'var(--ink-soft)'},veclabels);
+  t.setAttribute('font-family','IBM Plex Mono, monospace');
+  t.setAttribute('paint-order','stroke');
+  t.setAttribute('stroke','var(--panel)');
+  t.setAttribute('stroke-width','3.5');
+  t.textContent = txt;
+}
+
+function updateWaggle(route){
+  var d = legData(HIVE, route.flower);
+  var theta = ((d.bearing - SUN_AZ + 540) % 360) - 180;
+  drawComb(theta);
+  drawFieldMap(d.bearing, theta);
+  var secs = (d.len/1000).toFixed(2);
+  document.getElementById('wagline').textContent =
+    'The dance for this trip: a waggle run of about ' + secs + ' seconds, pointing ' +
+    Math.round(Math.abs(theta)) + '° to the ' + (theta>=0?'right':'left') + ' of straight up. The dancer below is slowed down so you can watch.';
+}
+
+function startRun(){
+  if (raf) cancelAnimationFrame(raf);
+  var route = genRoute();
+  resetBoard(route);
+  updateWaggle(route);
+  var legs = [];
+  var sumE = 0, sumN = 0;
+  for (var i=0;i<3;i++){
+    var P = route.pts[i], Q = route.pts[i+1];
+    var d = legData(P,Q);
+    sumE += d.east; sumN += d.north;
+    var trail = el('path',{d:smoothPath(wigglePts(P,Q,22)),fill:'none',stroke:'var(--ink)','stroke-width':1.2,'stroke-dasharray':'2 5',opacity:.4},trails);
+    var L = trail.getTotalLength();
+    trail.setAttribute('stroke-dasharray', '0 ' + Math.ceil(L+10));
+    legs.push({P:P,Q:Q,d:d,trail:trail,L:L,vec:null});
+  }
+  var homeLen = Math.hypot(sumE,sumN);
+  var homeBearing = bearingOf(-sumE, sumN); /* negative sum, screen dy = +sumN? home east=-sumE, north=-sumN; dx=-sumE, dy=+sumN */
+  homeBearing = bearingOf(HIVE.x-route.flower.x, HIVE.y-route.flower.y);
+  run = {route:route, legs:legs, sumE:sumE, sumN:sumN, homeLen:homeLen, homeBearing:homeBearing,
+         phase:0, t:0, homePath:null, homeL:0, homeVec:null};
+  goBtn.disabled = true;
+  goBtn.textContent = 'Bee in flight';
+
+  if (reduced){ finishInstantly(); return; }
+  caption.textContent = CAPS[0];
+  lastT = null;
+  raf = requestAnimationFrame(tick);
+}
+
+function finishLeg(i){
+  var lg = run.legs[i];
+  lg.trail.setAttribute('stroke-dasharray','2 5');
+  var v = el('line',{x1:lg.P.x,y1:lg.P.y,x2:lg.Q.x,y2:lg.Q.y,stroke:COL_OUT,'stroke-width':2.2,'marker-end':'url(#ah-out)'},vectors);
+  vecLabel(lg.P, lg.Q, 'v'+['₁','₂','₃'][i], COL_OUT);
+  fillRow('row'+(i+1), Math.round(lg.d.len)+' m @ '+fmtBearing(lg.d.bearing), lg.d.east, lg.d.north);
+}
+
+function showSums(){
+  fillRow('rowsum','Σ of three legs', run.sumE, run.sumN);
+  fillRow('rowhome','fly '+Math.round(run.homeLen)+' m @ '+fmtBearing(run.homeBearing), -run.sumE, -run.sumN);
+}
+
+function makeHome(){
+  var FL = run.route.flower;
+  var hp = el('path',{d:smoothPath(wigglePts(FL,HIVE,7)),fill:'none',stroke:'none'},trails);
+  run.homePath = hp; run.homeL = hp.getTotalLength();
+  run.homeVec = el('line',{x1:FL.x,y1:FL.y,x2:FL.x,y2:FL.y,stroke:COL_HOME,'stroke-width':2.4,'stroke-dasharray':'7 5','marker-end':'url(#ah-home)'},vectors);
+  vecLabel(FL, HIVE, 'home = −Σ', COL_HOME);
+}
+
+function finishInstantly(){
+  for (var i=0;i<3;i++){
+    var lg = run.legs[i];
+    finishLeg(i);
+    var pB = legData(lg.P,lg.Q);
+  }
+  showSums();
+  makeHome();
+  var FL = run.route.flower;
+  run.homeVec.setAttribute('x2',HIVE.x); run.homeVec.setAttribute('y2',HIVE.y);
+  placeBee(HIVE.x, HIVE.y-26, -30);
+  caption.textContent = CAPS[5];
+  goBtn.disabled = false;
+  goBtn.textContent = 'Send another bee (new field)';
+}
+
+var SPEED_OUT = 120, SPEED_HOME = 260, PAUSE = 1400;
+
+function tick(now){
+  if (lastT === null) lastT = now;
+  var dt = Math.min(50, now - lastT); lastT = now;
+  var r = run;
+  if (r.phase < 3){
+    var lg = r.legs[r.phase];
+    r.t += dt/1000 * SPEED_OUT;
+    var p = Math.min(1, r.t / lg.L);
+    var pt = lg.trail.getPointAtLength(p * lg.L);
+    var ahead = lg.trail.getPointAtLength(Math.min(lg.L, p*lg.L + 4));
+    placeBee(pt.x, pt.y, Math.atan2(ahead.y-pt.y, ahead.x-pt.x)*180/Math.PI);
+    lg.trail.setAttribute('stroke-dasharray', (p*lg.L) + ' ' + Math.ceil(lg.L+10));
+    wingA.setAttribute('opacity', .35 + .4*Math.abs(Math.sin(now/28)));
+    wingB.setAttribute('opacity', .35 + .4*Math.abs(Math.cos(now/28)));
+    if (p >= 1){
+      finishLeg(r.phase);
+      r.phase++; r.t = 0;
+      caption.textContent = r.phase < 3 ? CAPS[r.phase] : CAPS[3];
+      if (r.phase === 3){ showSums(); r.pauseUntil = now + PAUSE; }
+    }
+  } else if (r.phase === 3){
+    wingA.setAttribute('opacity',.75); wingB.setAttribute('opacity',.75);
+    if (now >= r.pauseUntil){
+      makeHome();
+      caption.textContent = CAPS[4];
+      r.phase = 4; r.t = 0;
+    }
+  } else if (r.phase === 4){
+    r.t += dt/1000 * SPEED_HOME;
+    var p2 = Math.min(1, r.t / r.homeL);
+    var pt2 = r.homePath.getPointAtLength(p2 * r.homeL);
+    var ahead2 = r.homePath.getPointAtLength(Math.min(r.homeL, p2*r.homeL + 4));
+    placeBee(pt2.x, pt2.y, Math.atan2(ahead2.y-pt2.y, ahead2.x-pt2.x)*180/Math.PI);
+    var FL = r.route.flower;
+    r.homeVec.setAttribute('x2', FL.x + (HIVE.x-FL.x)*p2);
+    r.homeVec.setAttribute('y2', FL.y + (HIVE.y-FL.y)*p2);
+    wingA.setAttribute('opacity', .35 + .4*Math.abs(Math.sin(now/22)));
+    wingB.setAttribute('opacity', .35 + .4*Math.abs(Math.cos(now/22)));
+    if (p2 >= 1){
+      caption.textContent = CAPS[5];
+      goBtn.disabled = false;
+      goBtn.textContent = 'Send another bee (new field)';
+      r.phase = 5;
+    }
+  } else {
+    return; /* done */
+  }
+  if (r.phase < 5) raf = requestAnimationFrame(tick);
+}
+
+goBtn.addEventListener('click', startRun);
+
+/* ---- Fig 2: comb panel ---- */
+(function(){
+  var hexG = document.getElementById('hexes');
+  var s = 26, h = s*Math.sqrt(3)/2;
+  for (var row=0; row<11; row++){
+    for (var col=0; col<11; col++){
+      var cx = 20 + col*(s*1.5), cy = 20 + row*(2*h) + (col%2? h:0);
+      if (cx > 470 || cy > 400) continue;
+      var d='';
+      for (var i=0;i<6;i++){
+        var a = Math.PI/180*(60*i);
+        d += (i?'L':'M') + (cx+Math.cos(a)*s*.92).toFixed(1)+' '+(cy+Math.sin(a)*s*.92).toFixed(1)+' ';
+      }
+      el('path',{d:d+'Z',fill:'none',stroke:'#f3efe6','stroke-width':.7},hexG);
+    }
+  }
+})();
+
+var combTheta = 0;
+var DC = {x:230, y:210}, RUNLEN = 78, LOOPR = 46;
+function drawComb(theta){
+  combTheta = theta;
+  var g = document.getElementById('dancegrp');
+  g.textContent = '';
+  g.setAttribute('transform','rotate('+theta+' '+DC.x+' '+DC.y+')');
+  /* the figure-eight, drawn in dance-local upright coords then rotated */
+  el('line',{x1:DC.x,y1:DC.y+RUNLEN/2,x2:DC.x,y2:DC.y-RUNLEN/2,stroke:'#c3af26','stroke-width':3,'stroke-linecap':'round'},g);
+  el('path',{d:'M '+DC.x+' '+(DC.y-RUNLEN/2)+' A '+LOOPR+' '+LOOPR+' 0 1 1 '+DC.x+' '+(DC.y+RUNLEN/2),fill:'none',stroke:'#b3aa9a','stroke-width':1.2,'stroke-dasharray':'3 4'},g);
+  el('path',{d:'M '+DC.x+' '+(DC.y-RUNLEN/2)+' A '+LOOPR+' '+LOOPR+' 0 1 0 '+DC.x+' '+(DC.y+RUNLEN/2),fill:'none',stroke:'#b3aa9a','stroke-width':1.2,'stroke-dasharray':'3 4'},g);
+  /* angle arc from vertical */
+  var arc = document.getElementById('combarc');
+  var r0 = 110;
+  var a1 = -90, a2 = -90 + theta;
+  var large = Math.abs(theta) > 180 ? 1 : 0;
+  var sweep = theta >= 0 ? 1 : 0;
+  var x1 = DC.x + r0*Math.cos(a1*Math.PI/180), y1 = DC.y + r0*Math.sin(a1*Math.PI/180);
+  var x2 = DC.x + r0*Math.cos(a2*Math.PI/180), y2 = DC.y + r0*Math.sin(a2*Math.PI/180);
+  arc.setAttribute('d','M '+x1.toFixed(1)+' '+y1.toFixed(1)+' A '+r0+' '+r0+' 0 '+large+' '+sweep+' '+x2.toFixed(1)+' '+y2.toFixed(1));
+  var mid = (-90 + theta/2) * Math.PI/180;
+  var tl = document.getElementById('combtheta');
+  tl.setAttribute('x', (DC.x + (r0+18)*Math.cos(mid)).toFixed(1));
+  tl.setAttribute('y', (DC.y + (r0+18)*Math.sin(mid)).toFixed(1));
+  tl.setAttribute('text-anchor','middle');
+  tl.textContent = 'θ = ' + Math.round(Math.abs(theta)) + '°';
+  /* followers */
+  var fg = document.getElementById('followers');
+  fg.textContent = '';
+  [[168,300,-40],[292,296,215],[230,330,270]].forEach(function(f){
+    var b = el('g',{transform:'translate('+f[0]+' '+f[1]+') rotate('+f[2]+')'},fg);
+    el('ellipse',{cx:0,cy:0,rx:8,ry:4.6,fill:'#5a534b',stroke:'#b3aa9a','stroke-width':.8},b);
+    el('circle',{cx:6.6,cy:-1.4,r:1,fill:'#1a1815'},b);
+  });
+}
+
+/* dancer bee on the comb */
+var dancerG = document.getElementById('dancer');
+var dWingA = el('ellipse',{cx:-1,cy:-5,rx:4.4,ry:3,fill:'#f3efe6',opacity:.7},dancerG);
+var dWingB = el('ellipse',{cx:-1,cy:5,rx:4.4,ry:3,fill:'#f3efe6',opacity:.7},dancerG);
+el('ellipse',{cx:0,cy:0,rx:8,ry:4.6,fill:'#c3af26',stroke:'#f3efe6','stroke-width':.8},dancerG);
+el('path',{d:'M-1.8 -4.4 L-1.8 4.4 M1.8 -4.2 L1.8 4.2',stroke:'#1a1815','stroke-width':1.4,fill:'none'},dancerG);
+
+var DANCE = {runMs:1600, loopMs:1100};
+function dancerPos(tMs){
+  var cyc = 2*(DANCE.runMs + DANCE.loopMs);
+  var t = tMs % cyc;
+  var half = DANCE.runMs + DANCE.loopMs;
+  var side = t < half ? 1 : -1; /* right loop then left loop */
+  var tt = t % half;
+  var lx, ly, ang;
+  if (tt < DANCE.runMs){
+    var p = tt / DANCE.runMs;
+    lx = 3.4*Math.sin(p*44);
+    ly = RUNLEN/2 - RUNLEN*p;
+    ang = -90 + 16*Math.sin(p*44);
+  } else {
+    var q = (tt - DANCE.runMs) / DANCE.loopMs;
+    var a = Math.PI * q;
+    lx = side * LOOPR * Math.sin(a);
+    ly = -RUNLEN/2 + (LOOPR)*(1-Math.cos(a)) * (RUNLEN/ (2*LOOPR));
+    ly = -RUNLEN/2 + (1-Math.cos(a)) * (RUNLEN/2);
+    ang = side>0 ? (a*180/Math.PI - 0) : (180 - a*180/Math.PI);
+  }
+  return {x:lx, y:ly, ang:ang};
+}
+function danceTick(now){
+  var p = dancerPos(now);
+  /* rotate local coords by combTheta about DC */
+  var th = combTheta*Math.PI/180;
+  var gx = DC.x + p.x*Math.cos(th) - p.y*Math.sin(th);
+  var gy = DC.y + p.x*Math.sin(th) + p.y*Math.cos(th);
+  dancerG.setAttribute('transform','translate('+gx.toFixed(1)+' '+gy.toFixed(1)+') rotate('+(p.ang + combTheta).toFixed(1)+')');
+  dWingA.setAttribute('opacity', .3 + .4*Math.abs(Math.sin(now/24)));
+  dWingB.setAttribute('opacity', .3 + .4*Math.abs(Math.cos(now/24)));
+  requestAnimationFrame(danceTick);
+}
+
+/* ---- Fig 2: field map panel ---- */
+(function(){
+  var g = document.getElementById('mapgrat');
+  for (var x=46; x<460; x+=46) el('line',{x1:x,y1:0,x2:x,y2:420,stroke:'rgba(26,24,21,.08)','stroke-width':.7},g);
+  for (var y=46; y<420; y+=46) el('line',{x1:0,y1:y,x2:460,y2:y,stroke:'rgba(26,24,21,.08)','stroke-width':.7},g);
+})();
+
+function drawFieldMap(bearing, theta){
+  var g = document.getElementById('maprays');
+  g.textContent = '';
+  var C = {x:230, y:230}, R = 150;
+  function ray(az){ return {x:C.x + R*Math.sin(az*Math.PI/180), y:C.y - R*Math.cos(az*Math.PI/180)}; }
+  var sp = ray(SUN_AZ), fp = ray(bearing);
+  /* hive dot */
+  el('circle',{cx:C.x,cy:C.y,r:6,fill:'var(--wash)',stroke:'var(--ink)','stroke-width':1.4},g);
+  var th = el('text',{x:C.x,y:C.y+24,'text-anchor':'middle','font-size':'10','fill':'var(--ink)'},g);
+  th.setAttribute('font-family','IBM Plex Mono, monospace'); th.setAttribute('letter-spacing','2');
+  th.textContent = 'HIVE';
+  /* sun ray */
+  el('line',{x1:C.x,y1:C.y,x2:sp.x,y2:sp.y,stroke:'#5c5212','stroke-width':1.4,'stroke-dasharray':'3 5'},g);
+  el('circle',{cx:sp.x,cy:sp.y,r:9,fill:'#c3af26',stroke:'#5c5212','stroke-width':1},g);
+  for (var i=0;i<8;i++){
+    var a=i*Math.PI/4;
+    el('line',{x1:sp.x+Math.cos(a)*12,y1:sp.y+Math.sin(a)*12,x2:sp.x+Math.cos(a)*17,y2:sp.y+Math.sin(a)*17,stroke:'#c3af26','stroke-width':1.4,'stroke-linecap':'round'},g);
+  }
+  /* flower ray */
+  el('line',{x1:C.x,y1:C.y,x2:fp.x,y2:fp.y,stroke:COL_OUT,'stroke-width':2.2,'marker-end':'url(#ah-out)'},g);
+  flower(g, fp.x, fp.y, true);
+  /* arc */
+  var r0 = 70;
+  var a1 = SUN_AZ - 90, a2 = bearing - 90;
+  var sweep = theta >= 0 ? 1 : 0;
+  var large = Math.abs(theta) > 180 ? 1 : 0;
+  var x1 = C.x + r0*Math.cos(a1*Math.PI/180), y1 = C.y + r0*Math.sin(a1*Math.PI/180);
+  var x2 = C.x + r0*Math.cos(a2*Math.PI/180), y2 = C.y + r0*Math.sin(a2*Math.PI/180);
+  el('path',{d:'M '+x1.toFixed(1)+' '+y1.toFixed(1)+' A '+r0+' '+r0+' 0 '+large+' '+sweep+' '+x2.toFixed(1)+' '+y2.toFixed(1),fill:'none',stroke:'var(--acc-g)','stroke-width':1.6},g);
+  var mid = ((SUN_AZ + theta/2) - 90) * Math.PI/180;
+  var tl = el('text',{x:(C.x + (r0+20)*Math.cos(mid)).toFixed(1), y:(C.y + (r0+20)*Math.sin(mid)).toFixed(1),'text-anchor':'middle','font-size':'12','fill':'var(--acc)'},g);
+  tl.setAttribute('font-family','IBM Plex Mono, monospace');
+  tl.textContent = 'θ = ' + Math.round(Math.abs(theta)) + '°';
+}
+
+/* ---- boot ---- */
+drawComb(63);
+drawFieldMap(SUN_AZ + 63, 63);
+if (!reduced) requestAnimationFrame(danceTick);
+else {
+  var p0 = dancerPos(DANCE.runMs*0.5);
+  dancerG.setAttribute('transform','translate('+(DC.x)+' '+(DC.y)+') rotate(-90)');
+}
+setTimeout(startRun, reduced ? 0 : 700);
+})();
+</script>
+<script src="wind-bg.js"></script>
+<script>
+(function () {
+  var PRESENCE = 0.5, obs;
+  var line = document.getElementById('wind-line');
+  var barb = document.getElementById('wind-barb');
+  function presence() {
+    var kt = obs && typeof obs.knots === 'number' ? obs.knots : 0;
+    var f = Math.min(1, Math.max(0, kt / 30));
+    return (PRESENCE - PRESENCE * 0.45 * f).toFixed(3);
+  }
+  function hold() {
+    var cv = document.getElementById('wind-bg');
+    if (cv && parseFloat(cv.style.opacity) !== parseFloat(presence())) cv.style.opacity = presence();
+  }
+  function render() {
+    if (obs === undefined) line.textContent = 'reading the station…';
+    else if (obs === null) line.textContent = 'station not reachable just now';
+    else {
+      line.textContent = obs.cardinal + ' ' + obs.knots + ' kt · ' + obs.hhmm + ' local, ' + obs.day + ' ' + obs.month;
+      if (typeof obs.dir === 'number') barb.style.transform = 'rotate(' + obs.dir + 'deg)';
+    }
+  }
+  function land(o) { obs = o || null; render(); hold(); }
+  if (window.__windobs) land(window.__windobs);
+  window.addEventListener('windobs', function (e) { land(e.detail); });
+  setTimeout(function () { if (obs === undefined) land(null); }, 12000);
+  /* wind-bg sets the canvas to opacity 1 on its first frame; re-apply the presence after it mounts */
+  function keep() { hold(); setTimeout(hold, 120); setTimeout(hold, 600); setTimeout(hold, 1600); }
+  if (document.getElementById('wind-bg')) keep();
+  else {
+    var mo = new MutationObserver(function () {
+      if (document.getElementById('wind-bg')) { mo.disconnect(); keep(); }
+    });
+    mo.observe(document.body, { childList: true });
+  }
+})();
+</script>
+</body>
+</html>

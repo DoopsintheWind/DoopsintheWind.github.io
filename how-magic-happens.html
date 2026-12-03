@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Claude Magic Happens — Dina Pisareva</title>
+<meta name="description" content="A plain field guide to what actually goes on between the words you type and the words a large language model gives back.">
+<meta name="author" content="Dinara (Dina) Pisareva">
+<link rel="canonical" href="https://doopsinthewind.github.io/how-magic-happens.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How Claude Magic Happens — Dina Pisareva">
+<meta property="og:description" content="Seven steps a language model takes on the words “beautiful morning” between your typing and its answer. From the Claude Playbox.">
+<meta property="og:url" content="https://doopsinthewind.github.io/how-magic-happens.html">
+<meta property="og:image" content="https://doopsinthewind.github.io/photo-road-og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..700;1,6..72,200..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;family=Caveat:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://api.open-meteo.com">
+<link rel="stylesheet" href="sketchbook.css">
+<style>
+  /* ---- page-local: How Claude Magic Happens, on the Sketchbook ---- */
+
+  /* RUNNING EXAMPLE */
+  .magic-running {
+    position: relative;
+    margin: 36px 0 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 28px;
+    align-items: center;
+    padding: 22px 26px;
+    border: 1px solid rgba(26,24,21,.16);
+    background: var(--leaf);
+    box-shadow: 0 10px 30px -18px rgba(26,24,21,.45);
+    transform: rotate(-.4deg);
+  }
+  .magic-running .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    color: var(--ink-mute);
+    text-transform: uppercase;
+    line-height: 1.7;
+  }
+  .magic-running .label .arrow {
+    display: block;
+    color: var(--acc-g);
+    font-family: var(--hand);
+    font-style: normal;
+    font-size: 28px;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-top: 2px;
+  }
+  .magic-running .q {
+    font-family: var(--hand);
+    font-style: normal;
+    font-size: clamp(36px, 4.6vw, 58px);
+    line-height: 1.05;
+    color: var(--acc-g);
+    letter-spacing: -0.01em;
+  }
+  .magic-running .q .said {
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 10px;
+    color: var(--ink-mute);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-left: 14px;
+    vertical-align: middle;
+  }
+
+  /* BANDS */
+  .band {
+    position: relative;
+    margin: clamp(40px, 6vh, 64px) 0 0;
+    border: 1px solid rgba(26,24,21,.16);
+    background: var(--panel-a);
+    box-shadow: 0 10px 30px -18px rgba(26,24,21,.45);
+  }
+  .band-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 20px 26px 18px;
+    border-bottom: 1px solid var(--line-soft);
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .band-head .label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .band-head .label .num { color: var(--ink-mute); margin-right: 10px; }
+  .band-head .label .name { color: var(--terracotta); }
+  .band.downstream .band-head .label .name { color: var(--moss); }
+  .band-head .desc {
+    font-family: var(--hand);
+    font-size: 22px;
+    line-height: 1.1;
+    color: var(--acc-g);
+  }
+  .band-body { padding: 28px 24px 32px; }
+
+  /* STAGES */
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 28px;
+    align-items: stretch;
+    margin: 0 auto;
+  }
+  .stage + .stage { margin-top: 14px; }
+  .stage .annot {
+    font-family: var(--serif-body);
+    font-weight: 400;
+    font-size: 16.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    padding-left: 22px;
+    border-left: 1px dashed var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .stage .annot em { color: var(--ink); font-style: italic; }
+  .stage .annot-block + .annot-block { margin-top: 16px; }
+  .stage .annot-tag {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+    margin-bottom: 5px;
+  }
+  .stage .annot-strong {
+    color: var(--ink);
+    font-family: var(--serif-body);
+    font-weight: 500;
+  }
+
+  /* DARK 3D VIEWING WINDOWS */
+  .box {
+    background: #161412;
+    border: 8px solid var(--panel);
+    outline: 1px solid rgba(26,24,21,.16);
+    box-shadow: 0 1px 0 rgba(26,24,21,.12), 0 8px 24px -14px rgba(26,24,21,.4);
+    position: relative;
+    overflow: hidden;
+  }
+  .box .box-label {
+    position: absolute; top: 14px; left: 18px;
+    font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.22em; color: #a8a193;
+    text-transform: uppercase; z-index: 2;
+  }
+  .box .box-name {
+    position: absolute; top: 14px; right: 18px;
+    font-family: var(--serif-body); font-style: italic;
+    font-size: 16px; color: #ece7d8; z-index: 2;
+  }
+  .box.tall { height: 540px; }
+  .box.med { height: 340px; }
+  .box.short { height: 140px; }
+  .box.mini { height: 110px; }
+
+  /* PAPER BOXES (lighter, for non-3D stages — sit on the dark bg as 'specimens') */
+  .box.paper {
+    background: var(--leaf);
+    border: 1px solid rgba(26,24,21,.16);
+    outline: 0;
+    box-shadow: 0 10px 30px -18px rgba(26,24,21,.45);
+  }
+  .box.paper .box-label { color: var(--ink-mute); }
+  .box.paper .box-name { color: var(--ink-soft); }
+  .box.paper .center { color: var(--ink); }
+  .box.paper .center .mono-sub { color: var(--ink-mute); }
+
+  .box .center {
+    font-family: var(--serif-body);
+    font-style: italic;
+    font-size: 26px;
+    color: var(--ink);
+    text-align: center;
+  }
+  .box .center .mono-sub {
+    display: block;
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 10.5px;
+    color: var(--ink-mute);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+  .box.mini {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 0 24px;
+  }
+
+  /* TOKEN CHIPS */
+  .toks {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 36px 24px 18px;
+  }
+  .tok-chip {
+    position: relative;
+    padding: 14px 20px;
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  .tok-chip.c1 { border-color: var(--terracotta); color: var(--terracotta); }
+  .tok-chip.c2 { border-color: var(--moss); color: var(--moss); }
+  .tok-chip .id {
+    display: block; font-size: 10px;
+    color: var(--ink-mute);
+    letter-spacing: 0.14em; margin-top: 5px;
+    text-align: center;
+  }
+  .tok-arrow { color: var(--ink-mute); font-family: var(--mono); }
+
+  /* CONNECTORS */
+  .connector { display: flex; justify-content: center; margin: 6px 0; }
+  .connector svg line { stroke: var(--ink-mute); }
+  .connector svg polygon { fill: var(--ink-mute); }
+
+  .box canvas { display: block; width: 100%; height: 100%; }
+
+  /* OUTPUT LINE */
+  .output-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-family: var(--serif-body);
+    font-size: 26px;
+    font-style: italic;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .output-line .arrow { color: var(--terracotta); font-style: normal; }
+  .output-line .word {
+    padding: 8px 16px;
+    border: 1px solid var(--terracotta);
+    background: rgba(228,214,170,.55);
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 17px;
+    letter-spacing: 0.04em;
+    color: var(--terracotta);
+  }
+  .output-line .then {
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 11px;
+    color: var(--ink-mute);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  /* LOOP-BACK label (vertical) on tall boxes */
+  .loopback {
+    position: absolute;
+    right: 0; top: 50%;
+    transform: translateY(-50%);
+    writing-mode: vertical-rl;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.22em;
+    color: #a8a193;
+    text-transform: uppercase;
+    padding: 8px 4px;
+    z-index: 2;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex; flex-wrap: wrap;
+    gap: 18px;
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--ink-mute);
+    margin-top: 16px;
+    justify-content: center;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* PULL QUOTE */
+  .pullquote {
+    margin: 36px auto 0;
+    max-width: 920px;
+    text-align: center;
+    font-family: var(--serif-display);
+    font-style: italic;
+    font-size: clamp(24px, 3.2vw, 34px);
+    line-height: 1.2;
+    color: var(--ink);
+    letter-spacing: -0.012em;
+  }
+  .pullquote::before { content: "\201C"; color: var(--terracotta); margin-right: 6px; }
+  .pullquote::after  { content: "\201D"; color: var(--terracotta); margin-left: 6px; }
+
+  /* LOOP CARD */
+  .loop-card {
+    position: relative;
+    margin-top: 30px;
+    padding: 28px 30px;
+    border: 1px solid rgba(26,24,21,.16);
+    background: var(--leaf);
+    box-shadow: 0 10px 30px -18px rgba(26,24,21,.45);
+    transform: rotate(.4deg);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 30px;
+    align-items: center;
+  }
+  .loop-arrow {
+    font-family: var(--hand);
+    font-size: 64px;
+    color: var(--acc-g);
+    line-height: 1;
+  }
+  .loop-text {
+    font-family: var(--serif-body);
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .loop-text em { color: var(--ink); font-style: italic; }
+  .loop-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    color: var(--ink-mute);
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+
+  /* PAGE FOOTER */
+  .magic-footer {
+    margin: 56px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    padding-top: 24px;
+    border-top: 1px dashed rgba(26,24,21,.25);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-mute);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .magic-footer .sig {
+    font-family: var(--hand);
+    font-size: 24px;
+    color: var(--blue-ink);
+    display: inline-block;
+    transform: rotate(-2deg);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* TEMPERATURE SLIDER (overlaid on probability box) */
+  .temp-ui {
+    position: absolute; left: 18px; right: 18px; bottom: 14px;
+    z-index: 3; color: #ece7d8;
+  }
+  .temp-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+  }
+  .temp-lab {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.22em;
+    color: var(--gilt-pale);
+    text-transform: uppercase;
+  }
+  .temp-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--gilt-pale);
+    letter-spacing: 0.04em;
+    min-width: 40px;
+    text-align: right;
+  }
+  #temp-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 3px;
+    background: linear-gradient(to right, #33657f 0%, #c3af26 50%, #c3772a 100%);
+    outline: none; cursor: pointer;
+  }
+  #temp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--ink);
+    cursor: grab;
+  }
+  #temp-slider::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--ink);
+  }
+  .temp-hint {
+    margin-top: 8px;
+    font-family: var(--serif-body);
+    font-style: italic;
+    font-size: 13px;
+    color: #cdc8b9;
+    text-align: center;
+  }
+  .temp-hint #temp-mood {
+    color: var(--gilt-pale);
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-right: 6px;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 880px) {
+    .magic-running, .band, .magic-footer { margin-left: 0; margin-right: 0; }
+    .magic-running {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 18px 20px;
+    }
+    .magic-running .label { display: flex; align-items: center; gap: 10px; }
+    .magic-running .label .arrow { display: inline-block; margin-top: 0; font-size: 22px; }
+    .magic-running .q { font-size: clamp(28px, 8vw, 42px); }
+    .magic-running .q .said { display: block; margin-left: 0; margin-top: 6px; }
+    .band-head { padding: 16px 18px 14px; }
+    .band-body { padding: 22px 18px 26px; }
+    .stage { grid-template-columns: 1fr; gap: 18px; }
+    .stage .annot { padding-left: 0; border-left: 0; border-top: 1px dashed var(--line); padding-top: 18px; }
+    .box .box-name {
+      position: static;
+      display: block;
+      padding: 40px 18px 4px;
+      text-align: right;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .box.mini .box-name, .box.short .box-name { padding-top: 32px; }
+    .box.mini { height: auto; min-height: 110px; padding: 14px 18px; }
+    .box.short { height: auto; min-height: 140px; padding-bottom: 14px; }
+    .box .center { font-size: 20px; padding: 8px 4px; }
+    .toks { padding: 8px 12px 14px; }
+    .output-line { font-size: 20px; padding: 14px 8px; height: auto; }
+    .loop-card { grid-template-columns: 1fr; gap: 18px; padding: 22px 20px; }
+    .loop-arrow { font-size: 48px; }
+    .loop-tag { writing-mode: horizontal-tb; transform: none; }
+    .box.tall { height: 420px; }
+    .box.med { height: 380px; }
+    .pullquote { padding: 0 8px; }
+    .magic-footer { flex-direction: column; align-items: flex-start; gap: 10px; }
+  }
+
+  @media (max-width: 480px) {
+    .magic-running, .band, .magic-footer { margin-left: 0; margin-right: 0; }
+    .magic-running { padding: 16px 16px; }
+    .band-head { padding: 14px 14px 12px; gap: 6px; }
+    .band-body { padding: 18px 14px 22px; }
+    .band-head .desc { font-size: 15px; }
+    .magic-running .q { font-size: clamp(26px, 9vw, 36px); }
+    .box.tall { height: 360px; }
+    .box.med { height: 340px; }
+    .box .center { font-size: 18px; }
+    .output-line { font-size: 17px; }
+    .output-line .word { font-size: 14px; padding: 6px 10px; }
+    .tok-chip { font-size: 14px; padding: 10px 14px; }
+  }
+</style>
+<script>window.WINDBG = { area: 460, trail: 0.012, width: 1.5, alpha: 0.9, max: 3600, speed: 0.55, pencil: 0 };</script>
+</head>
+<body class="acc-plum">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"></feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+    </filter>
+  </defs>
+</svg>
+<div class="veil" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div id="main" class="book">
+  <header class="spread">
+    <div class="page">
+      <p><span class="mast">doops in the wind &middot; a working sketchbook</span></p>
+      <p><a class="byname" href="index.html">Dina Pisareva</a></p>
+      <svg class="underline" aria-hidden="true" viewBox="0 0 320 14" width="260" height="14"><path d="M2 8 C 60 3, 120 12, 180 7 S 280 4, 318 9" fill="none" stroke="#8f3a86" stroke-width="2.2" stroke-linecap="round"></path></svg>
+      <p class="kicker">04 &middot; The Claude Playbox &middot; How the magic happens</p>
+      <h1 class="title">How Claude Magic Happens</h1>
+      <div class="stand">
+        <span class="tape l" aria-hidden="true"></span>
+        <p>A plain explanation of what actually goes on between the words you type and the words that come back. We follow one tiny example all the way through: <em>&ldquo;beautiful morning&rdquo;</em>.</p>
+      </div>
+    </div>
+    <aside class="margin">
+      <nav class="booknav" aria-label="In this book">
+        <p class="lbl">in this book</p>
+        <div class="rows">
+          <a href="index.html#projects"><span>live projects</span><span>01</span></a>
+          <a href="index.html#research"><span>research</span><span>02</span></a>
+          <a href="index.html#teaching"><span>teaching</span><span>03</span></a>
+          <a href="index.html#playbox" class="here" aria-current="true"><span>the claude playbox</span><span>04</span></a>
+          <a href="index.html#logs"><span>architects&rsquo; log</span><span>05</span></a>
+          <a href="index.html#contact"><span>contact</span><span>06</span></a>
+        </div>
+      </nav>
+      <div class="windread">
+        <svg aria-hidden="true" viewBox="0 0 64 64" width="64" height="64">
+          <circle cx="32" cy="32" r="27" fill="none" stroke="#3a3632" stroke-width="1.2"></circle>
+          <circle cx="32" cy="32" r="27.8" fill="none" stroke="#3a3632" stroke-width=".6" opacity=".5"></circle>
+          <path d="M32 6v5M32 53v5M6 32h5M53 32h5" stroke="#3a3632" stroke-width="1.1" stroke-linecap="round"></path>
+          <circle cx="32" cy="32" r="2.2" fill="#3a3632"></circle>
+          <g id="wind-barb">
+            <path d="M32 32 L32 9" stroke="#3a3632" stroke-width="1.4" stroke-linecap="round"></path>
+            <path d="M32 11 L40 8 M32 16 L40 13" stroke="#3a3632" stroke-width="1.3" stroke-linecap="round"></path>
+          </g>
+        </svg>
+        <div>
+          <p class="lbl">Surface wind, now</p>
+          <p id="wind-line" aria-live="polite">reading the station&hellip;</p>
+          <p class="sub">the pencil streaks behind this page are that wind, traced live</p>
+        </div>
+      </div>
+      <p class="aside">seven steps, two bands. the three dark windows turn if you drag them.</p>
+    </aside>
+  </header>
+
+  <div class="magic-running">
+    <span class="tape l" aria-hidden="true"></span>
+    <div class="label">Running example<span class="arrow">↘</span></div>
+    <div class="q">"beautiful morning"<span class="said">said to claude · in chat · as a greeting</span></div>
+  </div>
+
+  <!-- ============ UPSTREAM ============ -->
+  <section class="band upstream">
+    <span class="tape c" aria-hidden="true"></span>
+    <div class="band-head">
+      <div class="label"><span class="num">i.</span><span class="name">Upstream — the model reads &amp; thinks</span></div>
+      <div class="desc">where all the actual cognition happens</div>
+    </div>
+    <div class="band-body">
+
+      <div class="stage">
+        <div class="box paper mini">
+          <div class="center">"beautiful morning"<span class="mono-sub">just letters on a screen · 17 characters</span></div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 01 · you type</span>
+            <span class="annot-strong">A flat ribbon of letters.</span> The model can't read it yet — it needs numbers. So we have to turn the words into numbers first.
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><svg width="24" height="42" viewBox="0 0 24 42"><line x1="12" y1="0" x2="12" y2="32" stroke-width="1"></line><polygon points="12,42 6,32 18,32"></polygon></svg></div>
+
+      <div class="stage">
+        <div class="box paper short">
+          <span class="box-label">tokenizer</span>
+          <span class="box-name">~100,000-piece vocabulary</span>
+          <div class="toks">
+            <span class="tok-chip c1">␣beautiful<span class="id">id #3618</span></span>
+            <span class="tok-arrow">·</span>
+            <span class="tok-chip c2">␣morning<span class="id">id #2872</span></span>
+          </div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 02 · cut it up</span>
+            The text is chopped into <em>tokens</em>. "beautiful morning" becomes two — one for each word. Common words usually get a whole token to themselves; rarer or longer ones get chopped into smaller pieces. Each piece is just a row number in a giant lookup table the model already knows.
+          </div>
+        </div>
+      </div>
+
+      <div class="connector"><svg width="24" height="42" viewBox="0 0 24 42"><line x1="12" y1="0" x2="12" y2="32" stroke-width="1"></line><polygon points="12,42 6,32 18,32"></polygon></svg></div>
+
+      <div class="stage">
+        <div class="box tall">
+          <span class="box-label">embedding space · 3d projection</span>
+          <span class="box-name">a map of meaning, thousands of dimensions</span>
+          <canvas id="cv-vectors"></canvas>
+          <div class="loopback">drag to rotate</div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 03 · look it up</span>
+            Each row number is traded for a <span class="annot-strong">vector</span> — <em>thousands of dimensions</em> long — which is just a position on a vast inner map of meaning.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">why it's beautiful</span>
+            The model learned, during training, to put related words <em>near each other</em> on this map. Greetings cluster here. Cities there. Royalty over there. Feelings somewhere else entirely.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">a famous old result</span>
+            <span style="font-family:var(--mono);font-size:13px;color:var(--ink);line-height:1.75;display:block;padding:11px 13px;background:rgba(228,214,170,.55);border:1px solid rgba(26,24,21,.25);margin-top:4px;">king <span style="color:var(--terracotta)">−</span> man <span style="color:var(--terracotta)">+</span> woman <span style="color:var(--moss)">≈</span> queen</span>
+            <span style="display:block;margin-top:8px;font-size:14px;">Even <em>directions</em> on the map have meaning. The path from <em>man</em> to <em>woman</em> is the same path from <em>king</em> to <em>queen</em>. This clean version of the math comes from older, smaller models. Today's are fuzzier about it — same picture, less tidy arithmetic.</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-top:14px;">
+        <div class="legend">
+          <span><i style="background:#E08560"></i>Greetings</span>
+          <span><i style="background:#8FA078"></i>Animals</span>
+          <span><i style="background:#98AAB8"></i>Cities</span>
+          <span><i style="background:#b89bd1"></i>Feelings</span>
+          <span><i style="background:#d28b85"></i>Actions</span>
+        </div>
+      </div>
+
+      <div class="pullquote">A word, on the inside, is a <span style="color:var(--terracotta);">place</span> — and meaning is how close it sits to everything else.</div>
+
+      <div class="connector" style="margin-top:30px;"><svg width="24" height="42" viewBox="0 0 24 42"><line x1="12" y1="0" x2="12" y2="32" stroke-width="1"></line><polygon points="12,42 6,32 18,32"></polygon></svg></div>
+
+      <div class="stage">
+        <div class="box tall">
+          <span class="box-label">transformer blocks · repeated</span>
+          <span class="box-name">we don't know how many layers — but many</span>
+          <canvas id="cv-transformer"></canvas>
+          <div class="loopback">drag to rotate</div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 04 · think it over, again and again</span>
+            The two token-positions now flow upward through a tall stack of <em>transformer blocks</em>. Each block does two things, in order — first a looking-around step, then a thinking-in-private step.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">attention · the looking-around step</span>
+            Inside this sublayer, many <em>heads</em> run in parallel — each one lets every token <em>look at</em> every token that came before it, picking up a different kind of pattern. The vector for <em>morning</em> notices that <em>beautiful</em> sits in front of it — and updates itself to include that. Tokens can only look backward, never forward — they can't peek at words that haven't been said yet.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">feed-forward · the thinking-in-private step</span>
+            Then comes the block's second sublayer, where each token's vector is reshaped on its own — sharpening, abstracting, combining what it just learned from looking around.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">it adds on top of, doesn't overwrite</span>
+            Each sublayer's contribution — both attention and feed-forward — is mostly <em>added</em> to the running vector, not swapped in for what was there. The starting place stays largely intact underneath. By the top, the vector is the original meaning plus every block's thought stacked on top.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">an honest note</span>
+            The exact number of heads in frontier models is a trade secret. For comparison, open-source models in roughly this size class use somewhere between 32 and 128 heads per layer, stacked across dozens of layers. Frontier models are presumed bigger.
+          </div>
+        </div>
+      </div>
+
+      <div class="connector" style="margin-top:18px;"><svg width="24" height="42" viewBox="0 0 24 42"><line x1="12" y1="0" x2="12" y2="32" stroke-width="1"></line><polygon points="12,42 6,32 18,32"></polygon></svg></div>
+
+      <div class="stage">
+        <div class="box paper mini">
+          <div class="center">A final, fully-thought-through vector<span class="mono-sub">thousands of dimensions — but now soaked in context</span></div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 05 · the answer takes shape</span>
+            What comes out the top is the model's <em>compressed guess</em> at what should happen next. Not yet a word — a position in the meaning-map that says <em>"something like this".</em>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ DOWNSTREAM ============ -->
+  <section class="band downstream">
+    <span class="tape c" aria-hidden="true"></span>
+    <div class="band-head">
+      <div class="label"><span class="num">ii.</span><span class="name">Downstream — the model picks a word</span></div>
+      <div class="desc">where the inner thought becomes one specific token</div>
+    </div>
+    <div class="band-body">
+
+      <div class="stage">
+        <div class="box med" style="height:420px;">
+          <span class="box-label">odds for every possible next token · top 15 of ~100,000</span>
+          <span class="box-name">P(next word)</span>
+          <canvas id="cv-probs"></canvas>
+          <div class="temp-ui">
+            <div class="temp-row">
+              <span class="temp-lab">temperature</span>
+              <input id="temp-slider" type="range" min="0.1" max="2.0" step="0.05" value="1.0">
+              <span id="temp-val" class="temp-val">1.00</span>
+            </div>
+            <div class="temp-hint"><span id="temp-mood">balanced</span> — drag to make the model more predictable or more chaotic</div>
+          </div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 06 · score every word</span>
+            The final vector is compared against every word in the 100,000-word vocabulary. Each gets a score. Most are nearly zero. A handful really stand out.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">why these words?</span>
+            Because you said <em>"beautiful morning"</em> to me, in chat, as a greeting — the top candidates are greeting-shaped: <em>"To"</em> (as in <em>to you too</em>), <em>"Good"</em>, <em>"Hey"</em>, <em>"Beautiful"</em>. If the same two words appeared in a novel, the top candidates would be totally different — <em>","</em> or <em>"for"</em>.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">temperature · the chaos dial</span>
+            <em>Try the slider above.</em> At low temperature the model is almost deterministic — it picks the obvious winner every time. At high temperature the distribution flattens out and unlikely words become real contenders. Think of it as how much randomness you allow in the dice roll.
+          </div>
+          <div class="annot-block">
+            <span class="annot-tag">top-p · the long-tail cutoff</span>
+            A second knob. The model sorts the candidates by probability, then keeps only the smallest group that together adds up to <em>p</em> of the total — say 90%. Everything past that cutoff is discarded before the roll. Stops the model from very-occasionally picking something absurd.
+          </div>
+        </div>
+      </div>
+
+      <div class="connector" style="margin-top:18px;"><svg width="24" height="42" viewBox="0 0 24 42"><line x1="12" y1="0" x2="12" y2="32" stroke-width="1"></line><polygon points="12,42 6,32 18,32"></polygon></svg></div>
+
+      <div class="stage">
+        <div class="box paper short">
+          <div class="output-line">
+            <span class="arrow">→</span> a weighted die is rolled <span class="then">·</span> <span class="word">␣To</span> <span class="then">wins this round</span>
+          </div>
+        </div>
+        <div class="annot">
+          <div class="annot-block">
+            <span class="annot-tag">step 07 · roll the dice</span>
+            One word is sampled. The model doesn't deliberate — it picks <em>weighted-randomly</em> from the contenders. Today's lucky winner: <em>" To"</em>.
+          </div>
+        </div>
+      </div>
+
+      <div class="loop-card">
+        <span class="tape r" aria-hidden="true"></span>
+        <div class="loop-arrow">↻</div>
+        <div class="loop-text">
+          Then <em>" To"</em> gets glued onto the end of the input, and the whole machine runs again to pick the next word. <em>And again. And again.</em>
+          <br><br>
+          One token at a time, the model writes back: <em>" To"</em> · <em>" you"</em> · <em>" too"</em> · <em>"!"</em> · <em>" ☀"</em> — and then stops. The whole loop runs again for every single word, though the model quietly reuses most of the thinking it already did on the earlier words.
+        </div>
+        <div class="loop-tag">autoregressive · token by token</div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="magic-footer">
+    <div>Fig. 1 · How Magic Happens · for the curious</div>
+    <div class="sig">— a field guide.</div>
+    <div>Drag any 3D scene to rotate</div>
+  </div>
+
+  <footer class="bookfoot">
+    <svg class="rule" aria-hidden="true" viewBox="0 0 600 6" preserveAspectRatio="none" height="6"><path d="M0 3 L600 3" stroke="#3a3632" stroke-width="1.2" stroke-linecap="round"></path></svg>
+    <div class="row">
+      <p class="back">back to <a href="index.html">the sketchbook &#8617;</a></p>
+      <p class="m"><a href="mailto:dinara.pisareva@nu.edu.kz">Email</a></p>
+      <p class="m"><a href="https://doopsik.substack.com">Substack &#8599;</a></p>
+      <p class="m"><a href="https://github.com/DoopsintheWind">GitHub &#8599;</a></p>
+    </div>
+    <p class="colophon">Set in Newsreader, IBM Plex Mono and Caveat. The field behind this page is the surface wind actually over the steppe, read from Astana station at 51.17&thinsp;N 71.45&thinsp;E and traced live, in pencil.</p>
+  </footer>
+</div>
+
+<!-- three.js from CDN -->
+<script src="https://unpkg.com/three@0.150.1/build/three.min.js"></script>
+
+<!-- shared scene helpers -->
+<script>
+window.MagicScenes = (function(){
+
+  function makeScene(canvas, opts){
+    opts = opts || {};
+    var orthographic = opts.orthographic || false;
+    var camPos = opts.camPos || [0,0,8];
+    var fov = opts.fov || 42;
+    var bg = opts.bg || null;
+    var autoRotate = opts.autoRotate !== false;
+    var rotSpeed = opts.rotSpeed || 0.0015;
+    var allowDrag = opts.allowDrag !== false;
+
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    var renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor(0x161412, 1.0);
+
+    var scene = new THREE.Scene();
+    if (bg) scene.background = new THREE.Color(bg);
+
+    var camera;
+    if (orthographic) {
+      var aspect = w/h, s = 4;
+      camera = new THREE.OrthographicCamera(-s*aspect, s*aspect, s, -s, 0.1, 100);
+    } else {
+      camera = new THREE.PerspectiveCamera(fov, w/h, 0.1, 200);
+    }
+    camera.position.set(camPos[0], camPos[1], camPos[2]);
+    camera.lookAt(0,0,0);
+
+    var root = new THREE.Group();
+    scene.add(root);
+
+    var state = { autoRotate: autoRotate, rotSpeed: rotSpeed, yaw: 0, pitch: 0, dragging: false, lx: 0, ly: 0 };
+
+    if (allowDrag) {
+      canvas.style.cursor = 'grab';
+      canvas.addEventListener('pointerdown', function(e){
+        state.dragging = true; state.lx = e.clientX; state.ly = e.clientY;
+        canvas.style.cursor = 'grabbing'; canvas.setPointerCapture(e.pointerId);
+        state.autoRotate = false;
+      });
+      canvas.addEventListener('pointermove', function(e){
+        if (!state.dragging) return;
+        var dx = e.clientX - state.lx, dy = e.clientY - state.ly;
+        state.lx = e.clientX; state.ly = e.clientY;
+        state.yaw += dx * 0.006;
+        state.pitch += dy * 0.006;
+        state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch));
+      });
+      var stop = function(){ if (!state.dragging) return; state.dragging = false; canvas.style.cursor = 'grab'; state.autoRotate = true; };
+      canvas.addEventListener('pointerup', stop);
+      canvas.addEventListener('pointercancel', stop);
+      canvas.addEventListener('pointerleave', stop);
+    }
+
+    function onResize(){
+      var w = canvas.clientWidth, h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      if (camera.isPerspectiveCamera) {
+        camera.aspect = w/h; camera.updateProjectionMatrix();
+      } else {
+        var aspect = w/h, s = 4;
+        camera.left = -s*aspect; camera.right = s*aspect;
+        camera.top = s; camera.bottom = -s;
+        camera.updateProjectionMatrix();
+      }
+    }
+    window.addEventListener('resize', onResize);
+
+    var userTick = function(){};
+    function setTick(fn){ userTick = fn; }
+    var t0 = performance.now();
+    function loop(){
+      var t = (performance.now() - t0) / 1000;
+      if (state.autoRotate) state.yaw += state.rotSpeed;
+      root.rotation.y = state.yaw;
+      root.rotation.x = state.pitch;
+      userTick(t);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    return { renderer: renderer, scene: scene, camera: camera, root: root, setTick: setTick, state: state };
+  }
+
+  var _glowTex = null;
+  function glowTexture(){
+    if (_glowTex) return _glowTex;
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var g = c.getContext('2d');
+    var grad = g.createRadialGradient(64,64,0, 64,64,64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25,'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.55,'rgba(255,255,255,0.15)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    _glowTex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) _glowTex.colorSpace = THREE.SRGBColorSpace;
+    return _glowTex;
+  }
+
+  function textSprite(text, opts){
+    opts = opts || {};
+    var color = opts.color || '#ece7d8';
+    var font = opts.font || 'italic 56px "Newsreader", serif';
+    var scale = opts.scale || 1.4;
+    var c = document.createElement('canvas');
+    c.width = 1024; c.height = 256;
+    var g = c.getContext('2d');
+    g.font = font;
+    g.fillStyle = color;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,0.75)';
+    g.shadowBlur = 14;
+    g.fillText(text, 512, 128);
+    var tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    var s = new THREE.Sprite(mat);
+    s.scale.set(2.4 * scale, 0.6 * scale, 1);
+    return s;
+  }
+
+  function monoSprite(text, opts){
+    opts = opts || {};
+    var color = opts.color || '#76715f';
+    var c = document.createElement('canvas');
+    c.width = 1024; c.height = 128;
+    var g = c.getContext('2d');
+    g.font = '500 44px "IBM Plex Mono", monospace';
+    g.fillStyle = color;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,0.6)';
+    g.shadowBlur = 8;
+    g.fillText(text.toUpperCase(), 512, 64);
+    var tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    var s = new THREE.Sprite(mat);
+    s.scale.set(2.2, 0.35, 1);
+    return s;
+  }
+
+  function gauss(mu, sigma){
+    mu = mu || 0; sigma = sigma == null ? 1 : sigma;
+    var u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  return { makeScene: makeScene, glowTexture: glowTexture, textSprite: textSprite, monoSprite: monoSprite, gauss: gauss };
+})();
+</script>
+
+<!-- Scene 1: Token Embedding Space -->
+<script>
+(function(){
+  var canvas = document.getElementById('cv-vectors');
+  if (!canvas || !window.THREE) return;
+
+  var H = window.MagicScenes;
+  var setup = H.makeScene(canvas, { camPos: [0, 0.8, 12.5], fov: 40, autoRotate: true, rotSpeed: 0.0018 });
+  var scene = setup.scene, root = setup.root, setTick = setup.setTick;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  var key = new THREE.DirectionalLight(0xffe7c2, 0.6);
+  key.position.set(5, 6, 4); scene.add(key);
+
+  var axisMat = new THREE.LineBasicMaterial({ color: 0x3a3531, transparent: true, opacity: 0.55 });
+  function axisLine(a, b){
+    var g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0],a[1],a[2]), new THREE.Vector3(b[0],b[1],b[2])]);
+    return new THREE.Line(g, axisMat);
+  }
+  root.add(axisLine([-4,0,0],[4,0,0]));
+  root.add(axisLine([0,-3,0],[0,3,0]));
+  root.add(axisLine([0,0,-4],[0,0,4]));
+
+  for (var v = -3; v <= 3; v++) {
+    if (v === 0) continue;
+    var t = 0.07;
+    root.add(axisLine([v,-t,0],[v,t,0]));
+    root.add(axisLine([-t,v,0],[t,v,0]));
+    root.add(axisLine([0,-t,v],[0,t,v]));
+  }
+
+  function axLabel(text, pos){
+    var s = H.monoSprite(text, { color: '#7d7665' });
+    s.position.set(pos[0], pos[1], pos[2]);
+    s.scale.set(2.6, 0.36, 1);
+    root.add(s);
+  }
+  axLabel('dim 1 →', [4.4, -0.12, 0]);
+  axLabel('↑ dim 2', [0.1, 3.25, 0]);
+  axLabel('dim 3 ↗', [0.1, -0.12, 4.4]);
+
+  var caption = H.monoSprite('projected from thousands of dimensions', { color: '#9b9582' });
+  caption.position.set(0, 3.35, 0);
+  caption.scale.set(4.2, 0.45, 1);
+  scene.add(caption);
+
+  // Site-aligned palette
+  var clusters = [
+    { name:'GREETINGS', color:0xE08560, c:[-2.3, 0.85, -1.0], r:0.9, points:80,
+      exemplars:[
+        {text:'morning',   pos:[-2.8, 1.15, -1.1]},
+        {text:'beautiful', pos:[-1.7, 1.35, -0.5]},
+        {text:'hello',     pos:[-2.6, 0.5, -1.5]},
+        {text:'hey',       pos:[-1.9, 0.4, -0.9]}
+      ]
+    },
+    { name:'ANIMALS', color:0x8FA078, c:[2.6, 1.0, -0.7], r:1.0, points:90,
+      exemplars:[
+        {text:'dog',   pos:[2.2, 1.4, -0.4]},
+        {text:'eagle', pos:[3.1, 0.6, -1.0]},
+        {text:'wolf',  pos:[2.9, 1.5, -1.2]}
+      ]
+    },
+    { name:'CITIES', color:0x98AAB8, c:[2.0, -1.6, 1.6], r:0.95, points:80,
+      exemplars:[
+        {text:'Paris', pos:[1.5, -1.3, 1.9]},
+        {text:'Tokyo', pos:[2.4, -2.0, 1.4]},
+        {text:'Lagos', pos:[2.5, -1.4, 2.1]}
+      ]
+    },
+    { name:'FEELINGS', color:0xb89bd1, c:[-2.3, -1.5, 1.4], r:0.95, points:80,
+      exemplars:[
+        {text:'joy',     pos:[-2.0, -1.1, 1.6]},
+        {text:'grief',   pos:[-2.7, -1.9, 1.0]},
+        {text:'longing', pos:[-2.0, -1.7, 1.9]}
+      ]
+    },
+    { name:'ACTIONS', color:0xd28b85, c:[0.4, -0.6, -2.2], r:0.9, points:70,
+      exemplars:[
+        {text:'run',     pos:[0.0, -0.3, -2.4]},
+        {text:'dream',   pos:[0.9, -0.9, -2.0]},
+        {text:'whisper', pos:[0.7, -0.2, -2.7]}
+      ]
+    }
+  ];
+
+  function dotSprite(color, scale, opacity){
+    scale = scale == null ? 0.18 : scale;
+    opacity = opacity == null ? 0.9 : opacity;
+    var mat = new THREE.SpriteMaterial({
+      map: H.glowTexture(), color: new THREE.Color(color),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: opacity
+    });
+    var s = new THREE.Sprite(mat);
+    s.scale.set(scale, scale, 1);
+    return s;
+  }
+
+  clusters.forEach(function(cl){
+    var g = new THREE.Group();
+    var halo = dotSprite(cl.color, cl.r * 4.0, 0.16);
+    halo.position.set(cl.c[0], cl.c[1], cl.c[2]);
+    g.add(halo);
+
+    for (var i = 0; i < cl.points; i++) {
+      var p = dotSprite(cl.color, 0.13 + Math.random()*0.12, 0.55 + Math.random()*0.35);
+      p.position.set(
+        cl.c[0] + H.gauss(0, cl.r*0.45),
+        cl.c[1] + H.gauss(0, cl.r*0.4),
+        cl.c[2] + H.gauss(0, cl.r*0.45)
+      );
+      g.add(p);
+    }
+
+    cl.exemplars.forEach(function(ex){
+      var dot = dotSprite(cl.color, 0.32, 1.0);
+      dot.position.set(ex.pos[0], ex.pos[1], ex.pos[2]);
+      g.add(dot);
+
+      var lab = H.textSprite(ex.text, { color: '#f6f1e0', font: 'italic 80px "Newsreader", serif', scale: 1 });
+      lab.position.set(ex.pos[0], ex.pos[1] + 0.5, ex.pos[2]);
+      lab.scale.set(2.7, 0.67, 1);
+      g.add(lab);
+    });
+
+    var name = H.monoSprite(cl.name, { color: '#' + cl.color.toString(16).padStart(6, '0') });
+    name.position.set(cl.c[0], cl.c[1] + cl.r + 0.55, cl.c[2]);
+    name.scale.set(2.8, 0.48, 1);
+    name.material.opacity = 0.95;
+    g.add(name);
+
+    root.add(g);
+  });
+
+  var bPos = new THREE.Vector3(-1.7, 1.35, -0.5);
+  var mPos = new THREE.Vector3(-2.8, 1.15, -1.1);
+  function arrow(from, to, color, opacity){
+    opacity = opacity == null ? 0.85 : opacity;
+    var dir = new THREE.Vector3().subVectors(to, from);
+    var len = dir.length();
+    var a = new THREE.ArrowHelper(dir.clone().normalize(), from, len, color, 0.16, 0.09);
+    a.line.material.transparent = true; a.line.material.opacity = opacity;
+    a.cone.material.transparent = true; a.cone.material.opacity = opacity;
+    root.add(a);
+  }
+  arrow(bPos, mPos, 0xE08560, 0.7);
+
+  var ambientGeo = new THREE.BufferGeometry();
+  var N = 1200;
+  var posArr = new Float32Array(N*3);
+  var colArr = new Float32Array(N*3);
+  for (var i = 0; i < N; i++) {
+    posArr[i*3+0] = H.gauss(0, 2.3);
+    posArr[i*3+1] = H.gauss(0, 1.7);
+    posArr[i*3+2] = H.gauss(0, 2.3);
+    var g = 0.35 + Math.random() * 0.25;
+    colArr[i*3+0] = g; colArr[i*3+1] = g*0.95; colArr[i*3+2] = g*0.85;
+  }
+  ambientGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  ambientGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  var ambientMat = new THREE.PointsMaterial({
+    size: 0.035, vertexColors: true, transparent: true, opacity: 0.55,
+    depthWrite: false, sizeAttenuation: true
+  });
+  root.add(new THREE.Points(ambientGeo, ambientMat));
+
+  // king − man + woman ≈ queen
+  var pts = {
+    man:   new THREE.Vector3(1.6, -0.2, -1.8),
+    king:  new THREE.Vector3(0.6, 0.8, -2.4),
+    woman: new THREE.Vector3(2.1, 0.5, -1.4),
+    queen: new THREE.Vector3(1.1, 1.5, -2.0)
+  };
+
+  function brightDot(pos, color){
+    var d = dotSprite(color, 0.3, 1);
+    d.position.copy(pos);
+    root.add(d);
+  }
+  brightDot(pts.man, 0xcdc8b9);
+  brightDot(pts.king, 0xE08560);
+  brightDot(pts.woman, 0xcdc8b9);
+  brightDot(pts.queen, 0xE08560);
+
+  function smallLabel(text, pos, color){
+    color = color || '#f3eedd';
+    var lab = H.textSprite(text, { color: color, font: 'italic 76px "Newsreader", serif', scale: 1 });
+    lab.position.set(pos.x, pos.y - 0.5, pos.z);
+    lab.scale.set(2.6, 0.62, 1);
+    root.add(lab);
+  }
+  smallLabel('man', pts.man);
+  smallLabel('king', pts.king, '#E08560');
+  smallLabel('woman', pts.woman);
+  smallLabel('queen', pts.queen, '#E08560');
+
+  function pArrow(from, to, color, opacity){
+    opacity = opacity == null ? 0.85 : opacity;
+    var dir = new THREE.Vector3().subVectors(to, from);
+    var len = dir.length();
+    var a = new THREE.ArrowHelper(dir.clone().normalize(), from, len, color, 0.14, 0.08);
+    a.line.material.transparent = true; a.line.material.opacity = opacity;
+    a.cone.material.transparent = true; a.cone.material.opacity = opacity;
+    root.add(a);
+  }
+  pArrow(pts.man, pts.king, 0xE08560, 0.75);
+  pArrow(pts.woman, pts.queen, 0xE08560, 0.75);
+
+  function dashedLine(a, b, color){
+    var g = new THREE.BufferGeometry().setFromPoints([a, b]);
+    var mat = new THREE.LineDashedMaterial({ color: color, dashSize: 0.12, gapSize: 0.1, transparent: true, opacity: 0.5 });
+    var l = new THREE.Line(g, mat);
+    l.computeLineDistances();
+    root.add(l);
+  }
+  dashedLine(pts.man, pts.woman, 0x76715f);
+  dashedLine(pts.king, pts.queen, 0x76715f);
+
+  var mid = new THREE.Vector3().addVectors(pts.man, pts.king).multiplyScalar(0.5);
+  var royalTag = H.monoSprite('+ royal', { color: '#E08560' });
+  royalTag.position.set(mid.x - 0.4, mid.y + 0.3, mid.z);
+  royalTag.scale.set(2.3, 0.42, 1);
+  royalTag.material.opacity = 0.95;
+  root.add(royalTag);
+
+  var halos = root.children.filter(function(c){ return c.isGroup; }).map(function(g){ return g.children[0]; });
+  setTick(function(t){
+    halos.forEach(function(h, i){
+      if (!h || !h.material) return;
+      h.material.opacity = 0.13 + Math.sin(t*0.7 + i*0.9) * 0.05;
+    });
+  });
+})();
+</script>
+
+<!-- Scene 2: Transformer Stack -->
+<script>
+(function(){
+  var canvas = document.getElementById('cv-transformer');
+  if (!canvas || !window.THREE) return;
+
+  var H = window.MagicScenes;
+  var setup = H.makeScene(canvas, { camPos: [7.5, 3.2, 9.0], fov: 36, autoRotate: true, rotSpeed: 0.0014 });
+  var scene = setup.scene, root = setup.root, setTick = setup.setTick;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+  var key = new THREE.DirectionalLight(0xfff4d8, 0.7);
+  key.position.set(4, 8, 6); scene.add(key);
+  var fill = new THREE.DirectionalLight(0xa6c5ff, 0.35);
+  fill.position.set(-4, 2, -3); scene.add(fill);
+
+  var N = 9;
+  var blockW = 2.4, blockD = 1.4;
+  var slabH = 0.18;
+  var gapInBlock = 0.08;
+  var gapBetween = 0.32;
+  var totalBlockH = slabH*2 + gapInBlock;
+  var totalH = N*totalBlockH + (N-1)*gapBetween;
+  var yStart = -totalH/2;
+
+  var tower = new THREE.Group();
+  root.add(tower);
+
+  function slabMat(color, opacity, emissive){
+    opacity = opacity == null ? 0.85 : opacity;
+    emissive = emissive == null ? 0x000000 : emissive;
+    return new THREE.MeshPhysicalMaterial({
+      color: color, metalness: 0.1, roughness: 0.35, transmission: 0.0,
+      transparent: true, opacity: opacity,
+      emissive: emissive, emissiveIntensity: 0.4,
+      clearcoat: 0.4, clearcoatRoughness: 0.4
+    });
+  }
+
+  function edgesOf(geo, color, opacity){
+    opacity = opacity == null ? 0.6 : opacity;
+    var eg = new THREE.EdgesGeometry(geo);
+    var m = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity });
+    return new THREE.LineSegments(eg, m);
+  }
+
+  function fadeFactor(i){
+    var distFromEnd = Math.min(i, N-1-i);
+    if (distFromEnd === 0) return 0.15;
+    if (distFromEnd === 1) return 0.45;
+    if (distFromEnd === 2) return 0.78;
+    return 1.0;
+  }
+
+  for (var i = 0; i < N; i++) {
+    var y = yStart + i * (totalBlockH + gapBetween);
+    var alpha = fadeFactor(i);
+
+    var attGeo = new THREE.BoxGeometry(blockW, slabH, blockD);
+    var attMesh = new THREE.Mesh(attGeo, slabMat(0xE08560, 0.32*alpha + 0.06, 0x4a2810));
+    attMesh.position.set(0, y, 0);
+    tower.add(attMesh);
+    var attEdge = edgesOf(attGeo, 0xE08560, 0.55*alpha);
+    attEdge.position.copy(attMesh.position);
+    tower.add(attEdge);
+
+    var ffGeo = new THREE.BoxGeometry(blockW, slabH, blockD);
+    var ffMesh = new THREE.Mesh(ffGeo, slabMat(0xb89bd1, 0.32*alpha + 0.06, 0x3a2447));
+    ffMesh.position.set(0, y + slabH + gapInBlock, 0);
+    tower.add(ffMesh);
+    var ffEdge = edgesOf(ffGeo, 0xb89bd1, 0.55*alpha);
+    ffEdge.position.copy(ffMesh.position);
+    tower.add(ffEdge);
+
+    if (i > 0 && i < N-1 && alpha > 0.7) {
+      var lab = H.monoSprite('L' + (i+1), { color: '#7d7665' });
+      lab.position.set(blockW/2 + 0.6, y + slabH*0.5, 0);
+      lab.scale.set(1.2, 0.32, 1);
+      lab.material.opacity = 0.85;
+      tower.add(lab);
+    }
+  }
+
+  var streamH = totalH + 2.0;
+  var streamGeo = new THREE.CylinderGeometry(0.05, 0.05, streamH, 24, 1, true);
+  var streamMat = new THREE.MeshBasicMaterial({ color: 0xE08560, transparent: true, opacity: 0.85 });
+  var stream = new THREE.Mesh(streamGeo, streamMat);
+  tower.add(stream);
+
+  var glowGeo = new THREE.CylinderGeometry(0.16, 0.16, streamH, 24, 1, true);
+  var glowMat = new THREE.MeshBasicMaterial({
+    color: 0xE08560, transparent: true, opacity: 0.13,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+  });
+  var streamGlow = new THREE.Mesh(glowGeo, glowMat);
+  tower.add(streamGlow);
+
+  var pulseSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: H.glowTexture(), color: 0xffffff, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1
+  }));
+  pulseSprite.scale.set(0.5, 0.5, 1);
+  tower.add(pulseSprite);
+
+  var inLab = H.monoSprite('↑ enriched vectors out', { color: '#bdb7a6' });
+  inLab.position.set(0, totalH/2 + 1.05, 0);
+  inLab.scale.set(4.6, 0.62, 1);
+  inLab.material.opacity = 0.95;
+  tower.add(inLab);
+
+  var outLab = H.monoSprite('↑ token vectors in', { color: '#bdb7a6' });
+  outLab.position.set(0, -totalH/2 - 1.05, 0);
+  outLab.scale.set(4.2, 0.62, 1);
+  outLab.material.opacity = 0.8;
+  tower.add(outLab);
+
+  var ellipsisTop = H.textSprite('…many more heads…', { color: '#ece7d8', font: 'italic 60px "Newsreader", serif', scale: 1 });
+  ellipsisTop.position.set(0, totalH/2 + 0.55, 0);
+  ellipsisTop.scale.set(3.6, 0.78, 1);
+  ellipsisTop.material.opacity = 0.9;
+  tower.add(ellipsisTop);
+
+  var midI = Math.floor(N/2);
+  var midY = yStart + midI*(totalBlockH + gapBetween);
+
+  var attCap = H.monoSprite('ATTENTION', { color: '#E08560' });
+  attCap.position.set(-blockW/2 - 1.55, midY + slabH/2, 0);
+  attCap.scale.set(2.8, 0.48, 1);
+  tower.add(attCap);
+
+  var ffCap = H.monoSprite('FEED-FORWARD', { color: '#b89bd1' });
+  ffCap.position.set(-blockW/2 - 1.7, midY + slabH + gapInBlock + slabH/2, 0);
+  ffCap.scale.set(3.4, 0.48, 1);
+  tower.add(ffCap);
+
+  function tick(p1, p2, color){
+    var g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+    var m = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.5 });
+    return new THREE.Line(g, m);
+  }
+  tower.add(tick(new THREE.Vector3(-blockW/2-0.25, midY + slabH/2, 0), new THREE.Vector3(-blockW/2, midY + slabH/2, 0), 0xE08560));
+  tower.add(tick(new THREE.Vector3(-blockW/2-0.25, midY + slabH + gapInBlock + slabH/2, 0), new THREE.Vector3(-blockW/2, midY + slabH + gapInBlock + slabH/2, 0), 0xb89bd1));
+
+  var resCap = H.monoSprite('RESIDUAL STREAM', { color: '#E08560' });
+  resCap.position.set(blockW/2 + 1.8, 0, 0);
+  resCap.scale.set(3.8, 0.48, 1);
+  resCap.material.opacity = 1.0;
+  tower.add(resCap);
+
+  setTick(function(t){
+    var cycle = 3.2;
+    var phase = (t % cycle) / cycle;
+    var py = -totalH/2 - 0.5 + phase * (totalH + 1.0);
+    pulseSprite.position.set(0, py, 0);
+    pulseSprite.material.opacity = Math.sin(phase * Math.PI) * 0.95;
+    streamGlow.material.opacity = 0.10 + Math.sin(t*1.2) * 0.04;
+  });
+})();
+</script>
+
+<!-- Scene 3: Probability Distribution with temperature slider -->
+<script>
+(function(){
+  var canvas = document.getElementById('cv-probs');
+  if (!canvas || !window.THREE) return;
+
+  var H = window.MagicScenes;
+  var setup = H.makeScene(canvas, { camPos: [4.5, 2.0, 10.5], fov: 32, autoRotate: true, rotSpeed: 0.0010 });
+  var scene = setup.scene, root = setup.root, setTick = setup.setTick, camera = setup.camera;
+  camera.lookAt(0, 0.5, 0);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  var key = new THREE.DirectionalLight(0xfff4d8, 0.7);
+  key.position.set(5, 8, 4); scene.add(key);
+  var fill = new THREE.DirectionalLight(0xa6c5ff, 0.3);
+  fill.position.set(-5, 4, -3); scene.add(fill);
+
+  var BASE = [
+    {token: 'To',         p: 0.34},
+    {token: 'Good',       p: 0.21},
+    {token: 'Hey',        p: 0.14},
+    {token: 'Beautiful',  p: 0.09},
+    {token: 'Hi',         p: 0.06},
+    {token: 'Morning',    p: 0.04},
+    {token: 'Same',       p: 0.025},
+    {token: 'Right',      p: 0.018},
+    {token: 'Indeed',     p: 0.013},
+    {token: 'Such',       p: 0.010},
+    {token: 'Lovely',     p: 0.008},
+    {token: 'It',         p: 0.006},
+    {token: 'Yes',        p: 0.005},
+    {token: 'And',        p: 0.004},
+    {token: '...',        p: 0.003}
+  ];
+
+  var N = BASE.length;
+  var barW = 0.22, barD = 0.22;
+  var spacing = 0.46;
+  var totalW = (N-1) * spacing;
+  var xStart = -totalW/2;
+  var maxH = 1.9;
+  var TOP3 = 3;
+
+  var baseGeo = new THREE.PlaneGeometry(totalW + 1.8, 2.0);
+  var baseMat = new THREE.MeshStandardMaterial({ color: 0x1c1916, roughness: 0.8, metalness: 0.1 });
+  var base = new THREE.Mesh(baseGeo, baseMat);
+  base.rotation.x = -Math.PI/2;
+  base.position.y = -0.001;
+  root.add(base);
+
+  for (var i = 0; i <= 4; i++) {
+    var z = -0.9 + (i/4) * 1.8;
+    var g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-(totalW/2 + 0.8), 0.001, z),
+      new THREE.Vector3( (totalW/2 + 0.8), 0.001, z)
+    ]);
+    root.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x2e2924, transparent: true, opacity: 0.6 })));
+  }
+
+  var bars = [];
+
+  function makeScoreLabel(){
+    var c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    var tex = new THREE.CanvasTexture(c);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    var s = new THREE.Sprite(mat);
+    s.scale.set(1.4, 0.42, 1);
+    s.userData = { canvas: c, tex: tex };
+    return s;
+  }
+  function setScoreLabel(sprite, value, color){
+    var c = sprite.userData.canvas;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.font = '700 64px "IBM Plex Mono", monospace';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 14;
+    ctx.fillText(value, c.width/2, c.height/2);
+    sprite.userData.tex.needsUpdate = true;
+  }
+
+  BASE.forEach(function(c, i){
+    var x = xStart + i * spacing;
+    var rank = i;
+    var isTop3 = rank < TOP3;
+    var color = (rank === 0) ? 0xE8A33D
+              : (rank === 1) ? 0xE2603C
+              : (rank === 2) ? 0xC8502E
+              : 0x4a4d59;
+    var emissive = (rank === 0) ? 0x6a3010
+                 : (rank === 1) ? 0x4d240a
+                 : (rank === 2) ? 0x381a06
+                 : 0x000000;
+
+    var bg = new THREE.BoxGeometry(barW, 1, barD);
+    var bm = new THREE.MeshStandardMaterial({
+      color: color, emissive: emissive,
+      emissiveIntensity: isTop3 ? 0.55 : 0.0,
+      metalness: 0.2,
+      roughness: isTop3 ? 0.25 : 0.5,
+      transparent: true,
+      opacity: isTop3 ? 0.96 : 0.85
+    });
+    var mesh = new THREE.Mesh(bg, bm);
+    mesh.position.set(x, 0.5, 0);
+    root.add(mesh);
+
+    var eg = new THREE.EdgesGeometry(bg);
+    var em = new THREE.LineBasicMaterial({
+      color: (rank === 0) ? 0xffd58a : (isTop3 ? 0xE08560 : 0x76715f),
+      transparent: true,
+      opacity: isTop3 ? 0.35 : 0.15
+    });
+    var edges = new THREE.LineSegments(eg, em);
+    edges.position.copy(mesh.position);
+    root.add(edges);
+
+    var lab = H.textSprite(c.token, {
+      color: isTop3 ? '#f3eedd' : '#bdb7a6',
+      font: (isTop3 ? 'italic 60px' : 'normal 52px') + ' "Newsreader", serif',
+      scale: 1
+    });
+    lab.position.set(x, -0.45, 0);
+    lab.scale.set(1.25, 0.34, 1);
+    root.add(lab);
+
+    var score = makeScoreLabel();
+    score.scale.set(1.0, 0.32, 1);
+    root.add(score);
+
+    bars.push({
+      mesh: mesh, edges: edges, score: score,
+      basep: c.p, curH: 0.06, targetH: 0.06,
+      color: color, isTop3: isTop3, rank: rank, x: x
+    });
+  });
+
+  var tailCap = H.monoSprite('long tail of 100k more', { color: '#9b9582' });
+  tailCap.position.set(totalW/2 + 0.65, 0.4, 0);
+  tailCap.scale.set(2.7, 0.34, 1);
+  tailCap.material.opacity = 0.95;
+  root.add(tailCap);
+
+  function recompute(temp){
+    var inv = 1.0 / Math.max(0.01, temp);
+    var raw = bars.map(function(b){ return Math.pow(b.basep, inv); });
+    var sum = raw.reduce(function(a,b){ return a+b; }, 0);
+    return raw.map(function(r){ return r/sum; });
+  }
+
+  function applyDistribution(probs){
+    bars.forEach(function(b, i){
+      var p = probs[i];
+      var h = Math.max(0.04, p * maxH * 2.5);
+      b.targetH = h;
+      var pct = (p * 100);
+      var txt = pct >= 10 ? pct.toFixed(0) + '%'
+              : pct >= 1  ? pct.toFixed(1) + '%'
+              :             pct.toFixed(2) + '%';
+      var col = b.rank === 0 ? '#e8a33d'
+              : b.rank === 1 ? '#e2603c'
+              : b.rank === 2 ? '#c8502e'
+              : '#9b9582';
+      setScoreLabel(b.score, txt, col);
+    });
+  }
+
+  applyDistribution(recompute(1.0));
+
+  window.MagicProbs = {
+    setTemperature: function(t){ applyDistribution(recompute(t)); }
+  };
+
+  setTick(function(){
+    bars.forEach(function(b){
+      b.curH += (b.targetH - b.curH) * 0.18;
+      b.mesh.scale.set(1, b.curH, 1);
+      b.mesh.position.set(b.x, b.curH/2, 0);
+      b.edges.scale.set(1, b.curH, 1);
+      b.edges.position.set(b.x, b.curH/2, 0);
+      b.score.position.set(b.x, b.curH + 0.3, 0);
+      b.score.material.opacity = Math.min(1, Math.max(0.2, b.curH * 1.4));
+    });
+  });
+
+  function wireSlider(){
+    var slider = document.getElementById('temp-slider');
+    var valEl = document.getElementById('temp-val');
+    var moodEl = document.getElementById('temp-mood');
+    if (!slider) return;
+
+    function moodFor(t){
+      if (t <= 0.3) return 'frozen';
+      if (t <= 0.6) return 'cautious';
+      if (t <= 0.9) return 'measured';
+      if (t <= 1.15) return 'balanced';
+      if (t <= 1.5) return 'playful';
+      if (t <= 1.8) return 'wild';
+      return 'chaotic';
+    }
+    function update(){
+      var t = parseFloat(slider.value);
+      window.MagicProbs.setTemperature(t);
+      valEl.textContent = t.toFixed(2);
+      moodEl.textContent = moodFor(t);
+    }
+    slider.addEventListener('input', update);
+    update();
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(wireSlider, 0);
+  } else {
+    document.addEventListener('DOMContentLoaded', wireSlider);
+  }
+})();
+</script>
+
+<script src="wind-bg.js"></script>
+<script>
+(function () {
+  var PRESENCE = 0.5, obs;
+  var line = document.getElementById('wind-line');
+  var barb = document.getElementById('wind-barb');
+  function presence() {
+    var kt = obs && typeof obs.knots === 'number' ? obs.knots : 0;
+    var f = Math.min(1, Math.max(0, kt / 30));
+    return (PRESENCE - PRESENCE * 0.45 * f).toFixed(3);
+  }
+  function hold() {
+    var cv = document.getElementById('wind-bg');
+    if (cv && parseFloat(cv.style.opacity) !== parseFloat(presence())) cv.style.opacity = presence();
+  }
+  function render() {
+    if (obs === undefined) line.textContent = 'reading the station…';
+    else if (obs === null) line.textContent = 'station not reachable just now';
+    else {
+      line.textContent = obs.cardinal + ' ' + obs.knots + ' kt · ' + obs.hhmm + ' local, ' + obs.day + ' ' + obs.month;
+      if (typeof obs.dir === 'number') barb.style.transform = 'rotate(' + obs.dir + 'deg)';
+    }
+  }
+  function land(o) { obs = o || null; render(); hold(); }
+  if (window.__windobs) land(window.__windobs);
+  window.addEventListener('windobs', function (e) { land(e.detail); });
+  setTimeout(function () { if (obs === undefined) land(null); }, 12000);
+  /* wind-bg sets the canvas to opacity 1 on its first frame; re-apply the presence after it mounts */
+  function keep() { hold(); setTimeout(hold, 120); setTimeout(hold, 600); setTimeout(hold, 1600); }
+  if (document.getElementById('wind-bg')) keep();
+  else {
+    var mo = new MutationObserver(function () {
+      if (document.getElementById('wind-bg')) { mo.disconnect(); keep(); }
+    });
+    mo.observe(document.body, { childList: true });
+  }
+})();
+</script>
+</body>
+</html>
