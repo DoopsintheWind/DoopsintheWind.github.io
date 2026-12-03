@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "site-deploy",
   "compatibility_date": "2026-09-03",
+  "preview_urls": false,
   "observability": {
     "enabled": true
   },
